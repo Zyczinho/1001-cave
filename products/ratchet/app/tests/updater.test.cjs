@@ -13,7 +13,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {stageUpdate,CURRENT_VERSION}=require('../updater.cjs');
 
 test('stages checked files and creates a local hash ledger automatically',async()=>{
-  assert.equal(CURRENT_VERSION,'0.2.12');
+  assert.equal(CURRENT_VERSION,'0.2.13');
   const payload=Buffer.from('safe test file','utf8');
   const manifest={version:'0.3.0',files:[{path:'ui/panel.js',sha256:sha256(payload)}]};
   const original=global.fetch;
