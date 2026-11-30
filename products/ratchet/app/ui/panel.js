@@ -255,7 +255,27 @@ function renderNumbers(){
   }
   html+=renderMail();
   html+=renderDayTime();
+  html+=renderCredits();
   return html;
+}
+// Kredyty: where Claude Code usage goes (credits.cjs reads local transcripts, price-weighted).
+function renderCredits(){
+  const c=snapshot.credits;
+  if(!c)return '';
+  if(c.error)return more('credits','Kredyty Claude','<p class="list-empty">'+esc(c.error)+'</p>');
+  const bar=(label,value,meta)=>'<div class="corp-goal"><div class="corp-goal-head"><span>'+esc(label)+'</span><b>'+value+'%</b></div>'
+    +'<div class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+value+'" aria-label="'+esc(label)+'"><span style="width:'+value+'%"></span></div>'
+    +(meta?'<span class="row-meta">'+esc(meta)+'</span>':'')+'</div>';
+  const block=w=>{
+    if(!w||!w.units)return '<p class="list-empty">Brak zużycia w tym czasie.</p>';
+    const tile=(value,label)=>'<div class="metric"><b>'+esc(String(value))+'</b><span>'+esc(label)+'</span></div>';
+    const t=w.top;
+    return '<div class="day-stats">'+tile(t.percent+'%','najdroższa sesja')+tile(t.prompts,'poleceń w niej')+tile(w.images,'zrzutów ekranu')+tile(w.bigResults,'dużych wyników narzędzi')+'</div>'
+      +'<h4>Na co</h4>'+w.kinds.map(k=>bar(k.label,k.percent)).join('')
+      +'<h4>Sesje</h4>'+w.sessions.map(s=>bar(s.title||s.project,s.percent,[s.title?s.project:'',s.prompts+' pol.',s.calls+' wywołań modelu'].filter(Boolean).join(' · '))).join('')
+      +(w.more?'<p class="row-meta">+'+w.more+' mniejszych</p>':'');
+  };
+  return more('credits','Kredyty Claude · ostatnie 5 h',block(c.hours5)+more('credits-today','Cały dzień',block(c.today)));
 }
 // Firma (1001 Corp): a calm progress bar of the owner's agent company. Read-only view of
 // markdown files in the 1001-cave-corp folder (corp.cjs); edits happen there, in git.
