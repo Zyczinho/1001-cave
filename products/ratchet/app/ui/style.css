@@ -391,3 +391,7 @@ button.corp-desk:hover{border-color:var(--accent)}
 .corp-goal-summary .corp-goal-head span{white-space:normal;overflow-wrap:anywhere}
 .bill-toggle{flex-shrink:0}
 .bill-toggle.is-paid{color:var(--good,var(--text))}
+
+/* Worker history: date groups, one line previews, full entries on click. */
+.corp-card .more>summary>.corp-one{flex:1;min-width:0;text-align:left;margin-right:8px}
+.corp-card .more-body .more-body{padding-left:8px;padding-right:8px}
