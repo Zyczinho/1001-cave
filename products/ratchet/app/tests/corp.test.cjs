@@ -80,3 +80,14 @@ test('completed and archived goals, dates, additional steps, role scope and full
     assert.equal(v.roles[0].mentions[0].line,long);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('role instructions outside the project show their real plain descriptions when available',()=>{
+  const dir=corpDir({'CLAUDE.md':team.replace('| x |','| .claude/agents/c.md |'),
+    '.claude/agents/c.md':'skill `sprint-pracy` and skill `nieznany`',
+    'global/sprint-pracy/SKILL.md':skill});
+  try{
+    const v=corpView(dir,path.join(dir,'global'));
+    assert.deepEqual(v.externalSkills,[{name:'sprint-pracy',simple:'Jedno zdanie.',description:'Pełny opis skilla.'}]);
+    assert.deepEqual(v.roles[0].skills.map(s=>s.name),['nieznany','sprint-pracy']);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
