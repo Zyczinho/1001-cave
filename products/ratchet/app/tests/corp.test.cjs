@@ -109,3 +109,22 @@ test('date groups never classify same-day entries as older, and preserve every e
   const items=[...Array.from({length:5},(_,i)=>({date:'2026-11-30',i})),{date:'2026-11-29',i:5},{date:'',i:6}];
   assert.deepEqual(group(items).map(([d,rows])=>[d,rows.length]),[['2026-11-30',5],['2026-11-29',1],['',1]]);
 });
+
+test('worker card shows assigned skills and participation, but not knowledge history',()=>{
+  const js=fs.readFileSync(path.join(__dirname,'..','ui','panel.js'),'utf8');
+  const start=js.indexOf('function skillPlain('),end=js.indexOf('function renderCorp(',start);
+  const draw=new Function('esc','more','dateKey',js.slice(start,end)+';return corpRoleCard;')(
+    v=>String(v??''),(key,summary,body)=>summary+' '+body,()=> '2026-11-30');
+  const html=draw({name:'Franek',agentDescription:'Wykonawca',skills:[{name:'sprint-pracy'}],
+    feeds:[{date:'2026-11-30',what:'ukryta wiedza'}],mentions:[{date:'2026-11-30',line:'Wykonał audyt',structured:true,task:'Audyt',who:'Franek',how:'testy'},{date:'2026-11-30',line:'Franek wspomniany',structured:false}]},
+    {skills:[{name:'sprint-pracy',simple:'Plan pracy.'}]});
+  assert.ok(html.includes('Pełny opis roli'));
+  assert.ok(html.includes('Umiejętności'));
+  assert.ok(html.includes('sprint pracy'));
+  assert.ok(html.includes('Plan pracy.'));
+  assert.ok(html.includes('Udział w zadaniach'));
+  assert.ok(html.includes('Audyt'));
+  assert.ok(html.includes('Wzmianka: Franek wspomniany'));
+  assert.ok(!html.includes('Nowa wiedza'));
+  assert.ok(!html.includes('ukryta wiedza'));
+});
