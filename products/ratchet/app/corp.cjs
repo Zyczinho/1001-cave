@@ -144,16 +144,31 @@ function roleSkills(agentText,feedRows,book){
   for(const f of feedRows)for(const m of f.file.matchAll(/skills\/([\w.-]+)\//g))names.add(m[1]);
   return [...names].sort().map(name=>({name,global:!book.includes(name)}));
 }
-// What a role did: lines of session reports that name it, newest first.
-function roleMentions(name,sessions){
-  const out=[],re=new RegExp('(^|[^\\p{L}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','iu');
-  for(const s of sessions)for(const line of s.text.split(/\r?\n/)){
-    const clean=plain(line.replace(/^\s*[-*#]+\s*/,''));
-    if(clean&&re.test(clean))out.push({date:s.date,line:clean});
+// Optional report table: zadanie | kto | co zrobił | jak.
+// A narrative mention is not proof of execution.
+function roleMentions(name,sessions,team=[]){
+  const named=person=>new RegExp('(^|[^\\p{L}])'+person.replace(/[.*+?^{}$()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','iu');
+  const out=[],re=named(name);
+  for(const s of sessions){
+    const structured=tables(s.text).filter(t=>col(t,'zadanie')>=0&&col(t,'kto')>=0&&col(t,'co zrobił')>=0);
+    for(const t of structured)for(const r of t.rows){
+      const get=n=>col(t,n)>=0?plain(r[col(t,n)]):'';
+      const who=get('kto');
+      if(re.test(who))out.push({date:s.date,line:get('co zrobił'),task:get('zadanie'),who,how:get('jak'),structured:true});
+    }
+    let heading='';
+    for(const line of s.text.split(/\r?\n/)){
+      if(/^\s*\|/.test(line))continue;
+      const clean=plain(line.replace(/^\s*[-*#]+\s*/,''));
+      if(/^#{1,6}\s/.test(line)){heading=clean;continue;}
+      if(clean&&re.test(clean)){
+        const who=team.filter(person=>named(person).test(clean));
+        out.push({date:s.date,line:clean,task:heading,who:who.join(', '),how:'',structured:false});
+      }
+    }
   }
   return out;
 }
-
 // Figures (owner, 30.11): a blocky worker per role instead of a letter. The vest colour
 // comes from biuro/postacie.json (Pixel Agents jacket hue), else from a fixed palette.
 const VESTS=[205,25,140,280,350,50,180,95];
@@ -184,7 +199,7 @@ function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROF
     const agentText=r.file&&/\.md$/.test(r.file)?readText(path.join(dir,...r.file.split('/'))):null;
     return {...r,figure:figureFor(r.name,i,looks),fed:feeds.length,feeds,agentDescription:frontmatterDescription(agentText),
       skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book),
-      mentions:r.active?roleMentions(r.name,s.sessions):[]};
+      mentions:r.active?roleMentions(r.name,s.sessions,team.roles.map(x=>x.name)):[]};
   });
   // A repo skill is available to the project, but evidence of a role association
   // is not evidence that the skill was actually invoked.
