@@ -46,8 +46,10 @@ function readTeam(dir){
   const t=sec&&tables(sec).find(x=>col(x,'rola')>=0&&col(x,'status')>=0);
   if(!t)return {roles:[],error:'Brak tabeli „Zespół (aktualny)” w CLAUDE.md'};
   const roles=t.rows.map(r=>{
-    const name=roleName(r[col(t,'rola')]||''),status=plain(r[col(t,'status')]);
-    return {name,letter:(name[0]||'?').toUpperCase(),status,active:!/planowan/i.test(status)};
+    const cell=r[col(t,'rola')]||'',name=roleName(cell),status=plain(r[col(t,'status')]);
+    const about=plain(cell.replace(/^\s*\*\*[^*]+\*\*\s*[—–-]?\s*/,'')).replace(/^[—–-]\s*/,'');
+    const file=col(t,'plik')>=0?plain(r[col(t,'plik')]).replace(/^[—–-]$/,''):'';
+    return {name,letter:(name[0]||'?').toUpperCase(),status,active:!/planowan/i.test(status),about:about===name?'':about,file};
   }).filter(r=>r.name);
   return {roles,error:roles.length?'':'Tabela zespołu jest pusta'};
 }
@@ -58,7 +60,7 @@ function readFeeding(dir){
   const t=tables(text).find(x=>col(x,'rola')>=0);
   if(!t)return {rows:[],error:'Brak tabeli karmienia w biuro/AKTYWNOSC.md'};
   const get=(r,n)=>col(t,n)>=0?plain(r[col(t,n)]):'';
-  return {rows:t.rows.map(r=>({date:get(r,'data'),role:get(r,'rola'),what:get(r,'czym nakarmiona')})),error:''};
+  return {rows:t.rows.map(r=>({date:get(r,'data'),role:get(r,'rola'),what:get(r,'czym nakarmiona'),file:get(r,'plik')})),error:''};
 }
 
 function readGoals(dir){
@@ -110,14 +112,57 @@ function branchOf(dir){
   return m?m[1].trim():'';
 }
 
+// Skills a role uses: named in its agent file ("skill `x`", or any skill of the book in
+// backticks) or touched by one of its feedings. Skills outside the book are global (~/.claude).
+function roleSkills(agentText,feedRows,book){
+  const names=new Set();
+  for(const m of String(agentText||'').matchAll(/skill[a-z]*\s+`([\w.-]+)`/gi))names.add(m[1]);
+  for(const k of book)if(String(agentText||'').includes('`'+k+'`'))names.add(k);
+  for(const f of feedRows)for(const m of f.file.matchAll(/skills\/([\w.-]+)\//g))names.add(m[1]);
+  return [...names].sort().map(name=>({name,global:!book.includes(name)}));
+}
+// What a role did: lines of session reports that name it, newest first.
+function roleMentions(name,sessions){
+  const out=[],re=new RegExp('(^|[^\\p{L}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','iu');
+  for(const s of sessions)for(const line of s.text.split(/\r?\n/)){
+    const clean=plain(line.replace(/^\s*[-*#]+\s*/,''));
+    if(clean&&re.test(clean))out.push({date:s.date,line:clean.slice(0,300)});
+  }
+  return out.slice(0,20);
+}
+
+// Figures (owner, 30.11): a blocky worker per role instead of a letter. The vest colour
+// comes from biuro/postacie.json (Pixel Agents jacket hue), else from a fixed palette.
+const VESTS=[205,25,140,280,350,50,180,95];
+function readLooks(dir){
+  let list;try{list=JSON.parse(readText(path.join(dir,'biuro','postacie.json'))||'[]');}catch{list=[];}
+  const looks={};
+  for(const p of Array.isArray(list)?list:[]){
+    if(!p||typeof p.name!=='string')continue;
+    const j=p.colors&&p.colors.jacket,h=Number(j&&j.h);
+    looks[p.name.toLowerCase()]={hue:Number.isFinite(h)?((h%360)+360)%360:null,dark:Number(j&&j.b)<-30,
+      hair:!!p.hair,beard:!!(p.beard||(p.colors&&p.colors.beard)),grey:/white|grey|gray/i.test(String(p.colors&&p.colors.beard&&p.colors.beard.palette||'')),woman:/kobieta|woman|female|ludka/i.test(String(p.body||''))};
+  }
+  return looks;
+}
+function figureFor(name,index,looks){
+  const l=looks[name.toLowerCase()]||{};
+  const hue=l.hue??VESTS[index%VESTS.length];
+  return {vest:'hsl('+hue+','+(l.dark?'55%,38%':'65%,50%')+')',hair:l.hair??true,beard:!!l.beard,grey:!!l.grey,woman:!!l.woman};
+}
+
 function corpView(dir=DEFAULT_DIR){
   if(!fs.existsSync(dir))return {dir,missing:true,error:'Nie ma folderu '+dir};
   const team=readTeam(dir),feeding=readFeeding(dir);
-  const roles=team.roles.map(r=>({...r,fed:feeding.rows.filter(f=>{
-    const who=f.role.toLowerCase();
-    return who===r.name.toLowerCase()||(r.active&&who==='wszyscy');
-  }).length}));
   const g=readGoals(dir),s=readSessions(dir),k=readSkills(dir);
+  const book=k.skills.map(x=>x.name),looks=readLooks(dir);
+  const roles=team.roles.map((r,i)=>{
+    const feeds=feeding.rows.filter(f=>{const who=f.role.toLowerCase();return who===r.name.toLowerCase()||(r.active&&who==='wszyscy');});
+    const agentText=r.file&&/\.md$/.test(r.file)?readText(path.join(dir,...r.file.split('/'))):null;
+    return {...r,figure:figureFor(r.name,i,looks),fed:feeds.length,feeds,agentDescription:frontmatterDescription(agentText),
+      skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book),
+      mentions:r.active?roleMentions(r.name,s.sessions):[]};
+  });
   return {dir,branch:branchOf(dir),roles,teamError:team.error,feedingError:feeding.error,
     goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills:k.skills,skillsError:k.error};
 }
@@ -132,4 +177,4 @@ function cachedCorpView(dir=process.env.RATCHET_CORP_DIR||DEFAULT_DIR,maxAgeMs=2
   return cache.view;
 }
 
-module.exports={tables,section,roleName,corpView,cachedCorpView,DEFAULT_DIR};
+module.exports={tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};
