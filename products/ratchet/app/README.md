@@ -1,4 +1,4 @@
-# Ratchet 0.2.12 RC — mały pomocnik na pulpicie (1001 CAVE)
+# Ratchet 0.2.13 RC — mały pomocnik na pulpicie (1001 CAVE)
 
 **Status: kandydat do wydania (RC). Niepublikowany w kanale stable. Stabilny dopiero po teście akceptacyjnym na komputerze użytkownika.**
 
@@ -6,7 +6,7 @@ Ratchet to kuleczka na pulpicie, a po kliknięciu kompaktowy panel: plan dnia z 
 
 ## Instalacja i aktualizacja
 
-1. Rozpakuj ZIP. W środku jest **jeden folder** `Ratchet-0.2.12-RC` (nic nie trafia luzem na Pulpit).
+1. Rozpakuj ZIP. W środku jest **jeden folder** `Ratchet-0.2.13-RC` (nic nie trafia luzem na Pulpit).
 2. Uruchom `ZAINSTALUJ RATCHET.cmd`.
 
 Instalator (`app/Instaluj-Ratchet.ps1`):
@@ -23,6 +23,10 @@ Instalator (`app/Instaluj-Ratchet.ps1`):
 Wynik: `%LOCALAPPDATA%\Ratchet\install-receipt.json` (wersja, commit, lista plików), dziennik: `%LOCALAPPDATA%\Ratchet\install.log`.
 
 **Avast / AVG:** ochrona zachowań (`IDP.Generic`) poddała kwarantannie skrypty Ratcheta (`Diagnostyka-Ratchet.ps1`, `Instaluj-Ratchet-Test.ps1`) i przerwała instalator 0.2.9 tuż po zbudowaniu `Ratchet.exe`. Przed instalacją dodaj wyjątek `%LOCALAPPDATA%\Ratchet\*` (Avast → Ustawienia → Ogólne → Wyjątki) i rozpakuj ZIP do `%LOCALAPPDATA%\Ratchet\instalator`.
+
+## Co zmienia 0.2.13
+
+- Karta pracownika zawiera tylko opis roli, przypisane umiejętności i udział w zadaniach. Historia wiedzy pozostaje w źródłach, ale nie jest wyświetlana.
 
 ## Co zmienia 0.2.12
 
