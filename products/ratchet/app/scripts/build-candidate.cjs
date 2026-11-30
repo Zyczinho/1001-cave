@@ -100,7 +100,7 @@ function buildCandidate(options={}){
     channel:'candidate',
     version,
     commit,
-    notes:'Ratchet '+version+' candidate: Foldery, pełne karty pracowników, archiwum celów, zakres skilli. Nie publikować bez testu na komputerze użytkownika.',
+    notes:'Ratchet '+version+' candidate: prostsza Firma i Dziś, ręczne oznaczanie płatności. Nie publikować bez testu na komputerze użytkownika.',
     files:manifest.files
   };
   fs.writeFileSync(path.join(output,'latest.candidate.json'),JSON.stringify(candidate,null,2)+'\n',{flag:'wx'});
