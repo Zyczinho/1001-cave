@@ -372,3 +372,13 @@ button.corp-desk:hover{border-color:var(--accent)}
 .corp-list li{display:flex;gap:8px;font-size:12px;line-height:1.6;min-width:0}
 .corp-day{flex-shrink:0;width:34px;color:var(--muted);font-variant-numeric:tabular-nums}
 .corp-one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* Compact previews with complete, keyboard-accessible details. */
+.corp-preview{display:flex;gap:8px;align-items:center;min-width:0;flex:1}
+.corp-preview .corp-one{flex:1;text-align:left}
+.corp-card .more{margin-top:4px;min-width:0}
+.corp-card .more summary{min-width:0}
+.corp-full{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:12px}
+.corp-full p{margin:4px 0}
+.corp-goal-dates{font-size:10px;color:var(--muted);margin:5px 2px;overflow-wrap:anywhere}
+.corp-step .row-title,.corp-step .row-meta,.corp-skill span{white-space:normal;overflow-wrap:anywhere}
