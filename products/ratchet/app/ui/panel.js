@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.11',current:'0.2.11'}),
+  checkUpdate:async()=>({available:false,version:'0.2.12',current:'0.2.12'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -306,28 +306,41 @@ function corpFigure(r){
     +px(3,14,3,6,pants)+px(6,14,3,6,pants)
     +'</svg>';
 }
-// Readable labels come from the actual instruction files; no guessed skill meanings.
+// Separate current skills, knowledge changes, and reported participation.
 function skillPlain(k){return k?.simple||k?.description||'Brak prostego opisu tej instrukcji.';}
 function skillLabel(name){return String(name||'').replace(/[-_]+/g,' ');}
+function roleHistoryGroups(items){
+  const days=new Map();
+  for(const item of items){
+    const d=/^\d{4}-\d{2}-\d{2}$/.test(item.date||'')?item.date:'';
+    if(!days.has(d))days.set(d,[]);
+    days.get(d).push(item);
+  }
+  return [...days].sort(([a],[b])=>b.localeCompare(a));
+}
 function corpRoleCard(r,c){
   const book=Object.fromEntries([...(c.externalSkills||[]),...(c.skills||[])].map(k=>[k.name,k]));
-  const day=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.slice(8,10)+'.'+d.slice(5,7):'';
   const key='role-'+encodeURIComponent(r.name)+'-';
-  const line=(group,date,text,index,extra='')=>more(key+group+'-'+index,
-    '<span class="corp-preview"><span class="corp-day">'+esc(day(date)||date)+'</span><span class="corp-one">'+esc(text)+'</span></span>',
-    '<div class="corp-full"><span class="row-meta">'+esc(date||'Data nieznana')+'</span><p>'+esc(text)+'</p>'+(extra?'<p class="row-meta">'+esc(extra)+'</p>':'')+'</div>');
-  const list=(title,group,items,limit,explain)=>more(key+group,esc(title)+' · '+items.length,
-    '<p class="corp-explain">'+esc(explain)+'</p>'+(items.length?items.slice(0,limit).join('')
-    +(items.length>limit?more(key+group+'-all','Pokaż starsze ('+(items.length-limit)+')',items.slice(limit).join('')):''):'<p class="list-empty">Brak wpisów.</p>'));
+  const dateLabel=d=>d===dateKey()?'Dzisiaj · '+d:d||'Bez daty';
+  const detail=(label,value)=>value?'<p><b>'+esc(label)+':</b> '+esc(value)+'</p>':'';
+  const list=(title,group,items,explain,draw)=>more(key+group,esc(title)+' · '+items.length,
+    '<p class="corp-explain">'+esc(explain)+'</p>'+(items.length?roleHistoryGroups(items).map(([date,rows])=>
+      more(key+group+'-day-'+(date||'unknown'),esc(dateLabel(date))+' · '+rows.length,rows.map((item,i)=>draw(item,key+group+'-'+(date||'unknown')+'-'+i)).join(''))).join(''):'<p class="list-empty">Brak wpisów.</p>'));
+  const knowledge=(f,k)=>more(k,'<span class="corp-one">'+esc(f.what)+'</span>',
+    '<div class="corp-full">'+detail('Co się zmieniło',f.what)+detail('Dla kogo',f.role)+detail('Źródło',f.file)+'</div>');
+  const participation=(m,k)=>more(k,'<span class="corp-one">'+esc(m.structured?(m.task||m.line):m.line)+'</span>',
+    '<div class="corp-full">'+(m.structured
+      ?detail('Zadanie',m.task)+detail('Kto',m.who)+detail('Co zrobił',m.line)+detail('Jak',m.how||'Nie zapisano')
+      :detail('Temat raportu',m.task)+detail('Wymienieni',m.who)+detail('Wpis z raportu',m.line)+'<p class="row-meta">To wzmianka, nie potwierdzenie wykonania.</p>')+'</div>');
   const skills=r.skills||[],feeds=r.feeds||[],mentions=r.mentions||[];
   const instructions=skills.map(k=>more(key+'skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(skillLabel(k.name))+'</b><span>'+esc(skillPlain(book[k.name]))+'</span></span>',
     '<p class="corp-desc">'+esc(book[k.name]?.description||skillPlain(book[k.name]))+'</p>'));
   return '<div class="corp-card" role="region" aria-label="'+esc('Rola: '+r.name)+'">'
     +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status))+'</span></div></div>'
     +(r.agentDescription?more(key+'description','Pełny opis roli','<p class="corp-full">'+esc(r.agentDescription)+'</p>'):'')
-    +more(key+'instructions','Instrukcje do pracy · '+skills.length,'<p class="corp-explain">Zasady i sposoby pracy przypisane tej osobie. To nie jest lista faktycznych uruchomień.</p>'+(instructions.join('')||'<p class="list-empty">Brak przypisanych instrukcji.</p>'))
-    +list('Co mu przekazano','feed',feeds.map((f,i)=>line('feed',f.date,f.what,i,f.file)),3,'Wiedza i wskazówki, które dostał.')
-    +list('Co robił','mention',mentions.map((m,i)=>line('mention',m.date,m.line,i)),2,'Wpisy z dziennika sesji, które wymieniają tę osobę.')
+    +more(key+'instructions','Umiejętności · '+skills.length,'<p class="corp-explain">Co potrafi zrobić dzięki przypisanym instrukcjom (skillom).</p>'+(instructions.join('')||'<p class="list-empty">Brak przypisanych umiejętności.</p>'))
+    +list('Nowa wiedza','feed',feeds,'Czego dowiedział się lub co zmieniono w jego instrukcjach.',knowledge)
+    +list('Udział w zadaniach','mention',mentions,'W jakich zadaniach był wymieniony i jaki udział opisano w raportach.',participation)
     +'</div>';
 }
 function renderCorp(){
@@ -340,7 +353,7 @@ function renderCorp(){
   const planned=c.roles.filter(r=>!r.active);
   const room=c.roles.length?'<div class="corp-room">'+c.roles.filter(r=>r.active).map(r=>'<button type="button" class="corp-desk'+(r.active?'':' is-planned')+(r===picked?' is-picked':'')+'" data-action="corp-role" data-id="'+esc(r.name)+'" aria-pressed="'+(r===picked)+'" title="'+esc(r.name+' · '+r.status)+'">'
     +''+corpFigure(r)+'<span class="corp-table" aria-hidden="true"></span>'
-    +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc('Wiedza: '+r.fed):'planowany')+'</span></button>').join('')+'</div>'
+    +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc((r.skills||[]).length+' umiejętności'):'planowany')+'</span></button>').join('')+'</div>'
     +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room+(c.feedingError?empty(c.feedingError):''));
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
@@ -498,7 +511,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.11</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.12</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
