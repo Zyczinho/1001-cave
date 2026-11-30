@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.12',current:'0.2.12'}),
+  checkUpdate:async()=>({available:false,version:'0.2.13',current:'0.2.13'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -323,26 +323,23 @@ function corpRoleCard(r,c){
   const key='role-'+encodeURIComponent(r.name)+'-';
   const dateLabel=d=>d===dateKey()?'Dzisiaj · '+d:d||'Bez daty';
   const detail=(label,value)=>value?'<p><b>'+esc(label)+':</b> '+esc(value)+'</p>':'';
-  const list=(title,group,items,explain,draw)=>more(key+group,esc(title)+' · '+items.length,
+  const list=(title,group,items,explain,draw)=>more(key+group,esc(title)+' · '+items.length+' wpisów',
     '<p class="corp-explain">'+esc(explain)+'</p>'+(items.length?roleHistoryGroups(items).map(([date,rows])=>
       {const entries=rows.map((item,i)=>draw(item,key+group+'-'+(date||'unknown')+'-'+i)).join('');
        const label=esc(dateLabel(date))+' · '+rows.length;
        return date===dateKey()?'<div class="corp-session-date">'+label+'</div>'+entries:more(key+group+'-day-'+(date||'unknown'),label,entries);}).join(''):'<p class="list-empty">Brak wpisów.</p>'));
-  const knowledge=(f,k)=>more(k,'<span class="corp-one">'+esc(f.what)+'</span>',
-    '<div class="corp-full">'+detail('Co się zmieniło',f.what)+detail('Dla kogo',f.role)+detail('Źródło',f.file)+'</div>');
-  const participation=(m,k)=>more(k,'<span class="corp-one">'+esc(m.structured?(m.task||m.line):m.line)+'</span>',
+  const participation=(m,k)=>more(k,'<span class="corp-one">'+esc(m.structured?(m.task||m.line):'Wzmianka: '+m.line)+'</span>',
     '<div class="corp-full">'+(m.structured
       ?detail('Zadanie',m.task)+detail('Kto',m.who)+detail('Co zrobił',m.line)+detail('Jak',m.how||'Nie zapisano')
       :detail('Temat raportu',m.task)+detail('Wymienieni',m.who)+detail('Wpis z raportu',m.line)+'<p class="row-meta">To wzmianka, nie potwierdzenie wykonania.</p>')+'</div>');
-  const skills=r.skills||[],feeds=r.feeds||[],mentions=r.mentions||[];
+  const skills=r.skills||[],mentions=r.mentions||[];
   const instructions=skills.map(k=>more(key+'skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(skillLabel(k.name))+'</b><span>'+esc(skillPlain(book[k.name]))+'</span></span>',
     '<p class="corp-desc">'+esc(book[k.name]?.description||skillPlain(book[k.name]))+'</p>'));
   return '<div class="corp-card" role="region" aria-label="'+esc('Rola: '+r.name)+'">'
     +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status))+'</span></div></div>'
     +(r.agentDescription?more(key+'description','Pełny opis roli','<p class="corp-full">'+esc(r.agentDescription)+'</p>'):'')
-    +more(key+'instructions','Umiejętności · '+skills.length,'<p class="corp-explain">Co potrafi zrobić dzięki przypisanym instrukcjom (skillom).</p>'+(instructions.join('')||'<p class="list-empty">Brak przypisanych umiejętności.</p>'))
-    +list('Nowa wiedza','feed',feeds,'Czego dowiedział się lub co zmieniono w jego instrukcjach.',knowledge)
-    +list('Udział w zadaniach','mention',mentions,'W jakich zadaniach był wymieniony i jaki udział opisano w raportach.',participation)
+    +more(key+'instructions','Umiejętności · '+skills.length,'<p class="corp-explain">Skille z naszych folderów przypisane temu pracownikowi.</p>'+(instructions.join('')||'<p class="list-empty">Brak przypisanych umiejętności.</p>'))
+    +list('Udział w zadaniach','mention',mentions,'Zadania, w których brał udział według raportów. Wzmianki są oznaczone osobno.',participation)
     +'</div>';
 }
 function renderCorp(){
@@ -357,7 +354,7 @@ function renderCorp(){
     +''+corpFigure(r)+'<span class="corp-table" aria-hidden="true"></span>'
     +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc((r.skills||[]).length+' umiejętności'):'planowany')+'</span></button>').join('')+'</div>'
     +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
-  html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room+(c.feedingError?empty(c.feedingError):''));
+  html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room);
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
   const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
   const dates=(started,finished)=>[started?'Rozpoczęto: '+started:'',finished?'Zakończono: '+finished:''].filter(Boolean).join(' · ');
@@ -513,7 +510,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.12</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.13</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
