@@ -18,7 +18,7 @@ test('self-hosted icons and no external CDN',()=>{
  assert.doesNotMatch(html,/cdn\.|unpkg\.|fonts\.googleapis/);
 });
 test('version aligned across server + updater + panel',()=>{
- assert.match(read('updater.cjs'),/CURRENT_VERSION = '0\.2\.9'/);
+ assert.match(read('updater.cjs'),/CURRENT_VERSION = '0\.2\.10'/);
  assert.match(read('server.cjs'),/version:CURRENT_VERSION/);
  assert.match(read('ui/panel.js'),/<strong>0\.2\.9<\/strong>/);
  assert.match(read('ui/panel.html'),/Rachet 0\.2\.9 RC/);
