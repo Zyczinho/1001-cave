@@ -1,0 +1,47 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {corpView,roleName}=require('../corp.cjs');
+// 30.11: the owner lost track of who works and how far the agent company is. Firma reads
+// the 1001-cave-corp markdown files read-only; a missing file or table is an empty state.
+function corpDir(files){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'corp-'));
+  for(const [name,text] of Object.entries(files)){
+    fs.mkdirSync(path.dirname(path.join(dir,name)),{recursive:true});
+    fs.writeFileSync(path.join(dir,name),text);
+  }
+  return dir;
+}
+const team='## Zespół (aktualny)\n| rola | plik | status |\n|---|---|---|\n| **Claudiusz** — szef | x | aktywny |\n| **Franek** — wykonawca | y | aktywny (pilot) |\n| Web (strona, UI) | — | planowany |\n\n## Jak pracujemy\n';
+const feeding='| data | rola | czym nakarmiona | plik |\n|---|---|---|---|\n| 2026-11-30 | Claudiusz | a | f |\n| 2026-11-30 | Claudiusz | b | f |\n| 2026-11-30 | wszyscy | c | f |\n';
+const goals='# Cele\n\n## Struktura\n| krok | status | data | uwaga |\n|---|---|---|---|\n| A | zrobione | | |\n| B | odrzucone | | zmiana planu |\n| C | w toku | | |\n| D | otwarte | | |\n';
+const skill='---\nname: s\ndescription: Pełny opis skilla.\n---\n\n**Prosto:** Jedno zdanie.\n';
+
+test('roles, feeding counts, progress without rejected steps, sessions newest first, skills',()=>{
+  const dir=corpDir({'CLAUDE.md':team,'biuro/AKTYWNOSC.md':feeding,'cele/CELE.md':goals,
+    'raporty/sesje/2026-11-29.md':'# stara','raporty/sesje/2026-11-30.md':'**Najważniejsze**\n- x','.claude/skills/s/SKILL.md':skill});
+  try{
+    const v=corpView(dir);
+    assert.deepEqual(v.roles.map(r=>[r.letter,r.name,r.fed]),[['C','Claudiusz',3],['F','Franek',1],['W','Web',0]]);
+    assert.deepEqual([v.goals[0].done,v.goals[0].total,v.goals[0].percent],[1,3,33]);
+    assert.equal(v.goals[0].steps[1].status,'odrzucone');
+    assert.deepEqual(v.sessions.map(s=>s.date),['2026-11-30','2026-11-29']);
+    assert.deepEqual(v.skills,[{name:'s',simple:'Jedno zdanie.',description:'Pełny opis skilla.'}]);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('missing folder or files give messages, never a crash',()=>{
+  assert.equal(corpView(path.join(os.tmpdir(),'nie-ma-takiego-folderu-corp')).missing,true);
+  const dir=corpDir({'CLAUDE.md':'# bez tabeli','cele/CELE.md':'## Cel\nbez tabeli'});
+  try{
+    const v=corpView(dir);
+    assert.deepEqual([v.roles,v.goals,v.sessions,v.skills],[[],[],[],[]]);
+    for(const e of [v.teamError,v.feedingError,v.goalsError,v.sessionsError,v.skillsError])assert.ok(e);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('role names come from bold text or the part before a dash or bracket',()=>{
+  assert.equal(roleName('**Claudiusz** — Chief of Staff'),'Claudiusz');
+  assert.equal(roleName('Research produktów i nisz'),'Research produktów i nisz');
+  assert.equal(roleName('Web (strona, UI)'),'Web');
+});
