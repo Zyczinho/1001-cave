@@ -342,3 +342,20 @@ button:focus-visible{outline:2px solid #9bc9ff;outline-offset:2px}
 .corp-skill span{font-weight:400;font-size:11px;line-height:1.4}
 .corp-desc{margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
 .list-head .is-bad{color:var(--bad)}
+/* Firma, role card (30.11): desks are buttons; the picked one opens a card below the room. */
+button.corp-desk{font:inherit;color:inherit;cursor:pointer;transition:border-color 140ms ease,background-color 140ms ease}
+button.corp-desk:hover{border-color:var(--accent)}
+.corp-desk.is-picked{border-color:var(--accent);background:var(--surface-2);opacity:1}
+.corp-room+.list-empty{margin-top:8px}
+.corp-card{margin-top:10px;padding:12px;border:1px solid var(--accent);border-radius:12px;background:var(--surface)}
+.corp-card-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.corp-card-head strong{display:block;font-size:14px}
+.corp-card-block{margin-top:10px}
+.corp-card-block h4{margin:0 0 4px;font-size:11px;font-weight:650;color:var(--muted)}
+.corp-line{font-size:12px;line-height:1.4;color:var(--text)}
+.corp-file{margin:10px 0 0;font-size:10px;color:var(--muted)}
+.list-empty.is-bad{color:var(--bad)}
+/* Firma figures: blocky workers instead of letters; the vest colour is per role. */
+.corp-fig{width:30px;height:50px;display:block;image-rendering:pixelated}
+.corp-card-head .corp-fig{width:24px;height:40px}
+.corp-card .row-meta{white-space:normal}

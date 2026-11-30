@@ -45,3 +45,18 @@ test('role names come from bold text or the part before a dash or bracket',()=>{
   assert.equal(roleName('Research produktów i nisz'),'Research produktów i nisz');
   assert.equal(roleName('Web (strona, UI)'),'Web');
 });
+
+test('a role card lists its skills, feedings and what it did in sessions',()=>{
+  const dir=corpDir({'CLAUDE.md':team.replace('| x |','| `.claude/agents/c.md` |'),
+    '.claude/agents/c.md':'---\nname: c\ndescription: Szef firmy.\n---\nUżywa skilla `wdrozenie` i skill `sprint-pracy`.\n',
+    'biuro/AKTYWNOSC.md':feeding.replace('| a | f |','| a | `.claude/skills/s/SKILL.md` |'),
+    'raporty/sesje/2026-11-30.md':'- Claudiusz zrobił porządek\n- Franek nic\n- Claudiuszowa to nie on',
+    '.claude/skills/s/SKILL.md':skill,'.claude/skills/wdrozenie/SKILL.md':skill});
+  try{
+    const c=corpView(dir).roles[0];
+    assert.equal(c.agentDescription,'Szef firmy.');
+    assert.deepEqual(c.skills,[{name:'s',global:false},{name:'sprint-pracy',global:true},{name:'wdrozenie',global:false}]);
+    assert.equal(c.feeds.length,3);
+    assert.deepEqual(c.mentions.map(m=>m.line),['Claudiusz zrobił porządek']);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
