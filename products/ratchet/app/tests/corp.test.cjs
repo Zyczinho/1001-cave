@@ -91,3 +91,21 @@ test('role instructions outside the project show their real plain descriptions w
     assert.deepEqual(v.roles[0].skills.map(s=>s.name),['nieznany','sprint-pracy']);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('structured report distinguishes participants, task, action and method; old report is only a mention',()=>{
+  const {roleMentions}=require('../corp.cjs');
+  const reports=[{date:'2026-11-30',text:'## Sklep\n| zadanie | kto | co zrobił | jak |\n|---|---|---|---|\n| Audyt | Claudiusz, Franek | Sprawdzili ceny | fakt-check |\n| Inne | Franek | Kod | testy |\n- Claudiusz wspomniał o Franku'}];
+  const r=roleMentions('Claudiusz',reports,['Claudiusz','Franek']);
+  assert.deepEqual(r[0],{date:'2026-11-30',line:'Sprawdzili ceny',task:'Audyt',who:'Claudiusz, Franek',how:'fakt-check',structured:true});
+  assert.equal(r.length,2);
+  assert.equal(r[1].structured,false);
+  assert.equal(r[1].task,'Sklep');
+  assert.equal(r[1].who,'Claudiusz');
+});
+test('date groups never classify same-day entries as older, and preserve every entry',()=>{
+  const js=fs.readFileSync(path.join(__dirname,'..','ui','panel.js'),'utf8');
+  const start=js.indexOf('function roleHistoryGroups('),end=js.indexOf('function corpRoleCard(',start);
+  const group=new Function(js.slice(start,end)+';return roleHistoryGroups;')();
+  const items=[...Array.from({length:5},(_,i)=>({date:'2026-11-30',i})),{date:'2026-11-29',i:5},{date:'',i:6}];
+  assert.deepEqual(group(items).map(([d,rows])=>[d,rows.length]),[['2026-11-30',5],['2026-11-29',1],['',1]]);
+});
