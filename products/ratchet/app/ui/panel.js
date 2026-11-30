@@ -325,7 +325,9 @@ function corpRoleCard(r,c){
   const detail=(label,value)=>value?'<p><b>'+esc(label)+':</b> '+esc(value)+'</p>':'';
   const list=(title,group,items,explain,draw)=>more(key+group,esc(title)+' · '+items.length,
     '<p class="corp-explain">'+esc(explain)+'</p>'+(items.length?roleHistoryGroups(items).map(([date,rows])=>
-      more(key+group+'-day-'+(date||'unknown'),esc(dateLabel(date))+' · '+rows.length,rows.map((item,i)=>draw(item,key+group+'-'+(date||'unknown')+'-'+i)).join(''))).join(''):'<p class="list-empty">Brak wpisów.</p>'));
+      {const entries=rows.map((item,i)=>draw(item,key+group+'-'+(date||'unknown')+'-'+i)).join('');
+       const label=esc(dateLabel(date))+' · '+rows.length;
+       return date===dateKey()?'<div class="corp-session-date">'+label+'</div>'+entries:more(key+group+'-day-'+(date||'unknown'),label,entries);}).join(''):'<p class="list-empty">Brak wpisów.</p>'));
   const knowledge=(f,k)=>more(k,'<span class="corp-one">'+esc(f.what)+'</span>',
     '<div class="corp-full">'+detail('Co się zmieniło',f.what)+detail('Dla kogo',f.role)+detail('Źródło',f.file)+'</div>');
   const participation=(m,k)=>more(k,'<span class="corp-one">'+esc(m.structured?(m.task||m.line):m.line)+'</span>',
