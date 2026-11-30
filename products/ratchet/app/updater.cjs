@@ -10,7 +10,7 @@ const {promisify} = require('node:util');
 const execFileAsync = promisify(execFile);
 const BASE = 'https://raw.githubusercontent.com/Zyczinho/1001-cave/ratchet-updates/ratchet-updates';
 const MANIFEST = BASE + '/latest.json';
-const CURRENT_VERSION = '0.2.12';
+const CURRENT_VERSION = '0.2.13';
 const INSTALLED_MANIFEST = 'ratchet-release-manifest.json';
 const ALLOWED = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.(?:cmd|ps1|cjs|js|html|css|json|md|txt|png|ico)$/;
 
