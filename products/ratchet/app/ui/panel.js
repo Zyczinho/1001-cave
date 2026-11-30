@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.9',current:'0.2.9'}),
+  checkUpdate:async()=>({available:false,version:'0.2.10',current:'0.2.10'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -497,7 +497,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.9</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.10</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
