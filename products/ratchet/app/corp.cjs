@@ -63,20 +63,40 @@ function readFeeding(dir){
   return {rows:t.rows.map(r=>({date:get(r,'data'),role:get(r,'rola'),what:get(r,'czym nakarmiona'),file:get(r,'plik')})),error:''};
 }
 
+// Dates are only displayed when the source explicitly records them; a legacy "data"
+ // column is a step date, not necessarily the date work started.
+function dateField(text,labels){
+  for(const line of String(text||'').split(/\r?\n/)){
+    const clean=plain(line).replace(/^[-*]\s*/,'');
+    const m=/^([^:]+):\s*(\d{4}-\d{2}-\d{2})\b/i.exec(clean);
+    if(m&&labels.includes(m[1].trim().toLowerCase()))return m[2];
+  }
+  return '';
+}
 function readGoals(dir){
   const text=readText(path.join(dir,'cele','CELE.md'));
   if(text==null)return {goals:[],error:'Brak pliku cele/CELE.md'};
   const goals=[];
-  for(const part of text.split(/\r?\n(?=##\s)/).filter(p=>/^##\s/.test(p))){
+  const archive=readText(path.join(dir,'cele','ARCHIWUM.md'))||'';
+  for(const [source,archived] of [[text,false],[archive,true]]){
+  for(const part of source.split(/\r?\n(?=##\s)/).filter(p=>/^##\s/.test(p))){
     const title=plain(part.split(/\r?\n/)[0].replace(/^##\s+/,''));
     const t=tables(part).find(x=>col(x,'krok')>=0&&col(x,'status')>=0);
     if(!t)continue;
     const steps=t.rows.map(r=>{
       const s=plain(r[col(t,'status')]).toLowerCase();
-      return {step:plain(r[col(t,'krok')]),status:STATUSES.includes(s)?s:'otwarte',date:col(t,'data')>=0?plain(r[col(t,'data')]):'',note:col(t,'uwaga')>=0?plain(r[col(t,'uwaga')]):''};
+      const get=(...names)=>{for(const n of names)if(col(t,n)>=0)return plain(r[col(t,n)]);return '';};
+      return {step:get('krok'),status:STATUSES.includes(s)?s:'otwarte',date:get('data'),note:get('uwaga'),started:get('rozpoczęto','data rozpoczęcia','start'),finished:get('zakończono','data zakończenia','koniec')};
     }).filter(s=>s.step);
     const done=steps.filter(s=>s.status==='zrobione').length,total=steps.filter(s=>s.status!=='odrzucone').length;
-    goals.push({title,steps,done,total,percent:total?Math.round(done/total*100):0});
+    const completed=total>0&&done===total;
+    const starts=steps.map(s=>s.started).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    const ends=steps.filter(s=>s.status==='zrobione').map(s=>s.finished).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    const started=dateField(part,['rozpoczęto','data rozpoczęcia','start'])||starts[0]||'';
+    const finished=dateField(part,['zakończono','data zakończenia','koniec'])||(completed&&ends.length===done?ends[ends.length-1]:'')||'';
+    // Archive copies never replace a currently active goal.
+    if(!archived||!goals.some(g=>g.title===title))goals.push({title,steps,done,total,percent:total?Math.round(done/total*100):0,archived:archived||completed,started,finished});
+  }
   }
   return {goals,error:goals.length?'':'Brak celów z tabelą (krok | status) w cele/CELE.md'};
 }
@@ -85,7 +105,7 @@ function readSessions(dir){
   const folder=path.join(dir,'raporty','sesje');
   let files;try{files=fs.readdirSync(folder);}catch{return {sessions:[],error:'Brak folderu raporty/sesje'};}
   const sessions=files.filter(f=>/^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort().reverse().slice(0,14)
-    .map(f=>({date:f.slice(0,10),text:(readText(path.join(folder,f))||'').slice(0,4000)}));
+    .map(f=>({date:f.slice(0,10),text:(readText(path.join(folder,f))||'')}));
   return {sessions,error:sessions.length?'':'Brak raportów sesji'};
 }
 
@@ -126,9 +146,9 @@ function roleMentions(name,sessions){
   const out=[],re=new RegExp('(^|[^\\p{L}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','iu');
   for(const s of sessions)for(const line of s.text.split(/\r?\n/)){
     const clean=plain(line.replace(/^\s*[-*#]+\s*/,''));
-    if(clean&&re.test(clean))out.push({date:s.date,line:clean.slice(0,300)});
+    if(clean&&re.test(clean))out.push({date:s.date,line:clean});
   }
-  return out.slice(0,20);
+  return out;
 }
 
 // Figures (owner, 30.11): a blocky worker per role instead of a letter. The vest colour
@@ -157,14 +177,21 @@ function corpView(dir=DEFAULT_DIR){
   const g=readGoals(dir),s=readSessions(dir),k=readSkills(dir);
   const book=k.skills.map(x=>x.name),looks=readLooks(dir);
   const roles=team.roles.map((r,i)=>{
-    const feeds=feeding.rows.filter(f=>{const who=f.role.toLowerCase();return who===r.name.toLowerCase()||(r.active&&who==='wszyscy');});
+    const feeds=feeding.rows.filter(f=>{const who=f.role.toLowerCase();return who===r.name.toLowerCase()||(r.active&&who==='wszyscy');}).sort((a,b)=>b.date.localeCompare(a.date));
     const agentText=r.file&&/\.md$/.test(r.file)?readText(path.join(dir,...r.file.split('/'))):null;
     return {...r,figure:figureFor(r.name,i,looks),fed:feeds.length,feeds,agentDescription:frontmatterDescription(agentText),
       skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book),
       mentions:r.active?roleMentions(r.name,s.sessions):[]};
   });
+  // A repo skill is available to the project, but evidence of a role association
+  // is not evidence that the skill was actually invoked.
+  const skills=k.skills.map(skill=>{
+    const assigned=roles.filter(r=>r.skills.some(x=>x.name===skill.name&&!x.global)).map(r=>r.name);
+    const shared=feeding.rows.some(f=>f.role.toLowerCase()==='wszyscy'&&f.file.includes('skills/'+skill.name+'/'));
+    return {...skill,roles:assigned,scope:shared?'project':assigned.length?'roles':'unknown'};
+  });
   return {dir,branch:branchOf(dir),roles,teamError:team.error,feedingError:feeding.error,
-    goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills:k.skills,skillsError:k.error};
+    goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills,skillsError:k.error};
 }
 
 // The panel polls every few seconds; the files change a few times a day.
