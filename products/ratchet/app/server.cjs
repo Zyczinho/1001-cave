@@ -28,6 +28,7 @@ const {recordTopic,parseRegister,buildDayReview,reviewText,dayOf}=require('./day
 const {normalizeBill,billsNeedingYou,markPaid,monthView,billReminders,importStartList}=require('./bills.cjs');
 const {providerFor,checkMailbox,applyEvents}=require('./mail.cjs');
 const {MailStore,protect,unprotect}=require('./mail-store.cjs');
+const {cachedCorpView}=require('./corp.cjs');
 const {CURRENT_VERSION,checkUpdate,stageUpdate} = require('./updater.cjs');
 const {defaults, normalizeStore, normalizePanelSize, normalizeItem, dueTasks, dueEndTasks, dayKey, validateTarget, launchCommand, mergeRepoData, handoffText, agentHookOutcome, projectName, parseChatUrl, chatProjectName, tidyAgentRows, transcriptTitle, topicFromNote, rowWakes, GUARDS, guardsFor, guardVerdict, splitEvidence, normalizeVerification, browserChatOutcome, BrowserFocus, sessionLive, rowStatus, rowKey, STALE_MS} = require('./core.cjs');
 // Live Claude Code sessions and ChatGPT chats (memory only). The profile keeps one row per project.
@@ -226,7 +227,7 @@ async function checkAllMail(){
   }finally{mailChecking=false;}
 }
 function snapshot() {return {state,github,githubError,platform:process.platform,chatgptWorkspaceReady:chatgptWatcher.isConfigured(),today:today(),
-  bills:{needing:billsNeedingYou(state.bills).map(x=>({id:x.bill.id,kind:x.kind,cycle:x.cycle||'',due:x.due||'',daysLeft:x.daysLeft??null})),month:monthView(state.bills)},
+  bills:{needing:billsNeedingYou(state.bills).map(x=>({id:x.bill.id,kind:x.kind,cycle:x.cycle||'',due:x.due||'',daysLeft:x.daysLeft??null})),month:monthView(state.bills)},corp:cachedCorpView(),
   mail:{accounts:mailStore?mailStore.view():[],checking:mailChecking},
   // Guards a Claude row can switch on (pilot: City Route photos).
   guardOptions:Object.fromEntries(state.agents.filter(a=>a.source==='hook').map(a=>[a.id,guardsFor(a.title).map(g=>({id:g.id,label:g.label,maxRounds:g.maxRounds,note:g.note||''}))]).filter(([,g])=>g.length))};}

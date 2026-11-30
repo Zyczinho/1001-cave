@@ -257,6 +257,45 @@ function renderNumbers(){
   html+=renderDayTime();
   return html;
 }
+// Firma (1001 Corp): a calm progress bar of the owner's agent company. Read-only view of
+// markdown files in the 1001-cave-corp folder (corp.cjs); edits happen there, in git.
+function corpMd(text){
+  const inline=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1');
+  let html='',list=false;
+  for(const line of String(text||'').split(/\r?\n/)){
+    const item=/^\s*[-*]\s+(.*)/.exec(line);
+    if(item){if(!list){html+='<ul>';list=true;}html+='<li>'+inline(item[1])+'</li>';continue;}
+    if(list){html+='</ul>';list=false;}
+    if(/^#\s/.test(line))continue;
+    if(line.trim())html+='<p>'+inline(line.replace(/^#+\s*/,''))+'</p>';
+  }
+  return html+(list?'</ul>':'');
+}
+const CORP_STEP={zrobione:'zrobione','w toku':'w toku',otwarte:'',odrzucone:'odrzucone'};
+function renderCorp(){
+  const c=snapshot.corp;
+  const empty=msg=>'<p class="list-empty">'+esc(msg)+'</p>';
+  if(!c||c.missing||c.error)return '<div class="list-head"><h3>1001 Corp</h3></div>'+empty(c?.error||'Brak danych firmy.');
+  let html='<div class="list-head"><h3>Zespół</h3>'+(c.branch&&c.branch!=='main'?'<span class="is-bad">gałąź '+esc(c.branch)+', nie main</span>':'')+'</div>';
+  html+=c.roles.length?'<div class="corp-room">'+c.roles.map(r=>'<div class="corp-desk'+(r.active?'':' is-planned')+'" title="'+esc(r.name+' · '+r.status)+'">'
+    +'<div class="corp-who" aria-hidden="true"><i></i><i></i><b>'+esc(r.letter)+'</b></div><div class="corp-table" aria-hidden="true"></div>'
+    +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc(r.fed+' nakarm.'):'planowany')+'</span></div>').join('')+'</div>':empty(c.teamError);
+  if(c.feedingError)html+=empty(c.feedingError);
+  html+='<div class="list-head"><h3>Cele</h3></div>';
+  html+=c.goals.length?c.goals.map(g=>'<div class="corp-goal"><div class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+' z '+g.total+'</b></div>'
+    +'<div class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+g.percent+'" aria-label="'+esc(g.title)+'"><span style="width:'+g.percent+'%"></span></div>'
+    +more('goal-'+g.title,'Kroki',g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+esc([CORP_STEP[s.status],s.note].filter(Boolean).join(' · '))+'</span></div>').join(''))
+    +'</div>').join(''):empty(c.goalsError);
+  html+='<div class="list-head"><h3>Dziennik sesji</h3></div>';
+  if(c.sessions.length){
+    const [last,...older]=c.sessions;
+    html+='<div class="corp-session"><div class="corp-session-date">'+esc(last.date)+'</div>'+corpMd(last.text)+'</div>'
+      +older.map(s=>more('sess-'+s.date,esc(s.date),'<div class="corp-session">'+corpMd(s.text)+'</div>')).join('');
+  }else html+=empty(c.sessionsError);
+  html+='<div class="list-head"><h3>Księga skilli</h3></div>';
+  html+=c.skills.length?c.skills.map(k=>more('skill-'+k.name,'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(k.simple||'brak linii „Prosto”')+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>')).join(''):empty(c.skillsError);
+  return html;
+}
 // Poczta: mailboxes Rachet reads once an hour (read-only) for invoices and failed payments.
 function renderMail(){
   const accounts=snapshot.mail?.accounts||[],checking=snapshot.mail?.checking;
@@ -428,7 +467,7 @@ function compactConfirm(message){
     modal.addEventListener('keydown',keys);no.focus();
   });
 }
-function render(){renderBadge();document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('#view').innerHTML=tab==='today'?renderToday():tab==='agents'?renderAgents():tab==='numbers'?renderNumbers():renderSettings();window.ratchetHydrateIcons?.(document);}
+function render(){renderBadge();document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('#view').innerHTML=tab==='today'?renderToday():tab==='agents'?renderAgents():tab==='numbers'?renderNumbers():tab==='corp'?renderCorp():renderSettings();window.ratchetHydrateIcons?.(document);}
 const templateMap={job:{title:'Szukanie pracy',time:'09:00',project:'Kariera',target:'https://chatgpt.com/'},city:{title:'Praca nad City Route',time:'10:00',project:'City Route',target:'https://github.com/Zyczinho/city-route-app'},box:{title:'Promocje Box2Box',time:'14:00',project:'Box2Box',target:'https://box2box.com.pl'}};
 const input=(name,label,value='',opts='')=>`<div class="field"><label for="field-${name}">${label}</label><input id="field-${name}" name="${name}" value="${esc(value)}" ${opts}></div>`;
 const select=(name,label,value,options)=>`<div class="field"><label for="field-${name}">${label}</label><select id="field-${name}" name="${name}">${options.map(([v,l])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${l}</option>`).join('')}</select></div>`;
