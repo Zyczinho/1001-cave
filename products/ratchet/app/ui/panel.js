@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.10',current:'0.2.10'}),
+  checkUpdate:async()=>({available:false,version:'0.2.11',current:'0.2.11'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -98,6 +98,7 @@ const bridge=window.ratchet||{
   billSave:async()=>{throw Error('Rachunki zapisują się w aplikacji Windows.');},
   billRemove:async()=>{throw Error('Rachunki zapisują się w aplikacji Windows.');},
   billPaid:async()=>toast('Podgląd: „Zapłacone” działa w aplikacji Windows'),
+  billUnpaid:async()=>toast('Podgląd: cofanie płatności działa w aplikacji Windows'),
   billResolved:async()=>toast('Podgląd: „Załatwione” działa w aplikacji Windows'),
   mailAdd:async()=>{throw Error('Podłączanie poczty działa w aplikacji Windows.');},
   mailCheck:async()=>{},
@@ -186,15 +187,6 @@ function renderToday(){
   // Shortcuts used to be a tab; folded here they cost one line.
   html+=more('links','Skróty · '+state().links.length,(state().links.length?renderQuickLinks():'<p class="list-empty">Dodaj link do strony, czatu albo folder.</p>')
     +'<button class="btn tiny secondary" data-action="new" data-collection="links">+ Dodaj skrót</button>');
-  const recent=state().activity.slice(0,5);
-  if(recent.length){
-    html+=more('signals','Ostatnie sygnały · '+state().activity.length,
-      recent.map(a=>'<div class="signal"><span>'+esc(a.text)+'<small>'+formatTime(a.at)+'</small></span>'
-        // A guard result keeps its evidence (e2e report, screenshots): one click opens the folder.
-        +(a.evidence?'<button class="plain-icon" data-action="open" data-kind="folder" data-target="'+esc(a.evidence)+'" title="Otwórz dowód" aria-label="Otwórz dowód">'+I('folder')+'</button>':'')
-        +'<button class="plain-icon" data-action="activity-remove" data-id="'+esc(a.id)+'" title="Usuń sygnał" aria-label="Usuń sygnał">'+I('x')+'</button></div>').join('')
-      +'<button class="btn tiny ghost" data-action="activity-clear">Wyczyść wszystkie</button>');
-  }
   return html;
 }
 
@@ -247,7 +239,11 @@ function renderNumbers(){
       const done=['paid','charged'].includes(r.state),later=r.state==='untracked';
       const meta=[shortDate(r.due),BILL_STATE[r.state]].filter(Boolean).join(' · ');
       return '<article class="row'+(done?' is-done':'')+(later?' is-later':'')+'"><span class="row-time">'+esc(money(r.amount,r.currency)||'—')+'</span>'
-        +'<button class="row-main" data-action="bill-edit" data-id="'+esc(r.id)+'"><span class="row-title">'+esc(r.title)+'</span><span class="row-meta'+(['overdue','alert'].includes(r.state)?' is-bad':'')+'">'+esc(meta)+'</span></button></article>';
+        +'<button class="row-main" data-action="bill-edit" data-id="'+esc(r.id)+'"><span class="row-title">'+esc(r.title)+'</span><span class="row-meta'+(['overdue','alert'].includes(r.state)?' is-bad':'')+'">'+esc(meta)+'</span></button>'
+        +(r.mode==='manual'?((billById(r.id)?.paid||[]).includes(m.month)
+          ?'<button class="btn tiny secondary bill-toggle is-paid" data-action="bill-unpaid" data-id="'+esc(r.id)+'" data-cycle="'+esc(m.month)+'" title="Cofnij oznaczenie" aria-label="Cofnij oznaczenie: '+esc(r.title)+'">✓ Zapłacone</button>'
+          :'<button class="btn tiny secondary bill-toggle" data-action="bill-paid" data-id="'+esc(r.id)+'" data-cycle="'+esc(m.month)+'" aria-label="Oznacz jako zapłacone: '+esc(r.title)+'">Zapłacone</button>'):'')
+        +'</article>';
     };
     const mine=m.rows.filter(r=>r.mode==='manual'),card=m.rows.filter(r=>r.mode==='auto');
     if(mine.length)html+='<div class="list-head"><h3>Płacisz sam</h3></div><div class="rows">'+mine.map(row).join('')+'</div>';
@@ -310,25 +306,28 @@ function corpFigure(r){
     +px(3,14,3,6,pants)+px(6,14,3,6,pants)
     +'</svg>';
 }
-// Owner (30.11, second pass): the card was too long. One sentence, skills as tags,
-// the last 3 feedings and the last 2 session lines, each on one line.
+// Readable labels come from the actual instruction files; no guessed skill meanings.
+function skillPlain(k){return k?.simple||k?.description||'Brak prostego opisu tej instrukcji.';}
+function skillLabel(name){return String(name||'').replace(/[-_]+/g,' ');}
 function corpRoleCard(r,c){
-  const book=Object.fromEntries((c.skills||[]).map(k=>[k.name,k]));
+  const book=Object.fromEntries([...(c.externalSkills||[]),...(c.skills||[])].map(k=>[k.name,k]));
   const day=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.slice(8,10)+'.'+d.slice(5,7):'';
   const key='role-'+encodeURIComponent(r.name)+'-';
   const line=(group,date,text,index,extra='')=>more(key+group+'-'+index,
     '<span class="corp-preview"><span class="corp-day">'+esc(day(date)||date)+'</span><span class="corp-one">'+esc(text)+'</span></span>',
     '<div class="corp-full"><span class="row-meta">'+esc(date||'Data nieznana')+'</span><p>'+esc(text)+'</p>'+(extra?'<p class="row-meta">'+esc(extra)+'</p>':'')+'</div>');
-  const list=(title,group,items,limit)=>items.length?'<h4>'+esc(title)+'</h4>'+items.slice(0,limit).join('')
-    +(items.length>limit?more(key+group+'-all','Pokaż pozostałe ('+(items.length-limit)+')',items.slice(limit).join('')):''):'';
+  const list=(title,group,items,limit,explain)=>more(key+group,esc(title)+' · '+items.length,
+    '<p class="corp-explain">'+esc(explain)+'</p>'+(items.length?items.slice(0,limit).join('')
+    +(items.length>limit?more(key+group+'-all','Pokaż starsze ('+(items.length-limit)+')',items.slice(limit).join('')):''):'<p class="list-empty">Brak wpisów.</p>'));
   const skills=r.skills||[],feeds=r.feeds||[],mentions=r.mentions||[];
+  const instructions=skills.map(k=>more(key+'skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(skillLabel(k.name))+'</b><span>'+esc(skillPlain(book[k.name]))+'</span></span>',
+    '<p class="corp-desc">'+esc(book[k.name]?.description||skillPlain(book[k.name]))+'</p>'));
   return '<div class="corp-card" role="region" aria-label="'+esc('Rola: '+r.name)+'">'
     +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status))+'</span></div></div>'
     +(r.agentDescription?more(key+'description','Pełny opis roli','<p class="corp-full">'+esc(r.agentDescription)+'</p>'):'')
-    +(skills.length?'<div class="corp-tags">'+skills.map(k=>'<span class="corp-tag" title="'+esc(k.global?'skill globalny':(book[k.name]?.simple||''))+'">'+esc(k.name)+'</span>').join('')+'</div>':'')
-    +list('Nakarmiony','feed',feeds.map((f,i)=>line('feed',f.date,f.what,i,f.file)),3)
-    +list('Ostatnio','mention',mentions.map((m,i)=>line('mention',m.date,m.line,i)),2)
-    +(!skills.length&&!feeds.length&&!mentions.length?'<p class="list-empty">Jeszcze nic tu nie ma.</p>':'')
+    +more(key+'instructions','Instrukcje do pracy · '+skills.length,'<p class="corp-explain">Zasady i sposoby pracy przypisane tej osobie. To nie jest lista faktycznych uruchomień.</p>'+(instructions.join('')||'<p class="list-empty">Brak przypisanych instrukcji.</p>'))
+    +list('Co mu przekazano','feed',feeds.map((f,i)=>line('feed',f.date,f.what,i,f.file)),3,'Wiedza i wskazówki, które dostał.')
+    +list('Co robił','mention',mentions.map((m,i)=>line('mention',m.date,m.line,i)),2,'Wpisy z dziennika sesji, które wymieniają tę osobę.')
     +'</div>';
 }
 function renderCorp(){
@@ -341,18 +340,20 @@ function renderCorp(){
   const planned=c.roles.filter(r=>!r.active);
   const room=c.roles.length?'<div class="corp-room">'+c.roles.filter(r=>r.active).map(r=>'<button type="button" class="corp-desk'+(r.active?'':' is-planned')+(r===picked?' is-picked':'')+'" data-action="corp-role" data-id="'+esc(r.name)+'" aria-pressed="'+(r===picked)+'" title="'+esc(r.name+' · '+r.status)+'">'
     +''+corpFigure(r)+'<span class="corp-table" aria-hidden="true"></span>'
-    +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc(r.fed+' nakarm.'):'planowany')+'</span></button>').join('')+'</div>'
+    +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc('Wiedza: '+r.fed):'planowany')+'</span></button>').join('')+'</div>'
     +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room+(c.feedingError?empty(c.feedingError):''));
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
   const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
-  const dates=(started,finished)=>'Rozpoczęto: '+(started||'brak daty')+' · Zakończono: '+(finished||'brak daty');
-  const goal=(g,group)=>'<div class="corp-goal"><div class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+' z '+g.total+'</b></div>'
-    +'<div class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+g.percent+'" aria-label="'+esc(g.title)+'"><span style="width:'+g.percent+'%"></span></div>'
-    +'<div class="corp-goal-dates">'+esc(dates(g.started,g.finished))+'</div>'
-    +more('goal-'+group+'-'+encodeURIComponent(g.title),'Kroki ('+g.steps.length+')',g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+esc([CORP_STEP[s.status],s.note,s.date?'Data: '+s.date:'',s.started?'Start: '+s.started:'',s.finished?'Koniec: '+s.finished:''].filter(Boolean).join(' · '))+'</span></div>').join(''))
-    +'</div>';
-  html+=more('corp-goals','Cele · '+done+' z '+total+' kroków',(current.length?current.map(g=>goal(g,'active')).join(''):empty(c.goalsError||'Brak aktywnych celów.'))
+  const dates=(started,finished)=>[started?'Rozpoczęto: '+started:'',finished?'Zakończono: '+finished:''].filter(Boolean).join(' · ');
+  const goal=(g,group)=>more('goal-'+group+'-'+encodeURIComponent(g.title),
+    '<span class="corp-goal-summary"><span class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+'/'+g.total+'</b></span>'
+    +'<span class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+g.percent+'" aria-label="'+esc(g.title)+'"><span style="width:'+g.percent+'%"></span></span></span>',
+    (dates(g.started,g.finished)?'<div class="corp-goal-dates">'+esc(dates(g.started,g.finished))+'</div>':'')
+    +g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+esc([CORP_STEP[s.status]||'do zrobienia',s.note,s.date?'Data: '+s.date:'',s.started?'Start: '+s.started:'',s.finished?'Koniec: '+s.finished:''].filter(Boolean).join(' · '))+'</span></div>').join(''));
+  html+=more('corp-goals','Cele firmy · '+done+'/'+total+' kroków',
+    '<p class="corp-explain">Kliknij nazwę celu, aby zobaczyć zadania potrzebne do jego osiągnięcia.</p>'
+    +(current.length?current.map(g=>goal(g,'active')).join(''):empty(c.goalsError||'Brak aktywnych celów.'))
     +more('corp-goal-archive','Archiwum celów · '+archived.length,archived.length?archived.map(g=>goal(g,'archive')).join(''):empty('Brak zakończonych lub zarchiwizowanych celów.')));
   let sessions;
   if(c.sessions.length){
@@ -362,7 +363,7 @@ function renderCorp(){
   }else sessions=empty(c.sessionsError);
   html+=more('corp-sessions','Dziennik sesji · '+c.sessions.length,sessions);
   const scope=k=>k.scope==='project'?'Cały projekt'+(k.roles?.length?' · '+k.roles.join(', '):''):k.roles?.length?'Przypisanie: '+k.roles.join(', '):'Dostępny w projekcie · brak potwierdzonego przypisania';
-  html+=more('corp-skills','Księga skilli · '+c.skills.length,c.skills.length?c.skills.map(k=>more('skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(scope(k))+'</span><span>'+esc(k.simple||'brak linii „Prosto”')+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>')).join(''):empty(c.skillsError));
+  html+=more('corp-skills','Księga skilli (instrukcje) · '+c.skills.length,c.skills.length?c.skills.map(k=>more('skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(scope(k))+'</span><span>'+esc(skillPlain(k))+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>')).join(''):empty(c.skillsError));
   return html;
 }
 // Poczta: mailboxes Rachet reads once an hour (read-only) for invoices and failed payments.
@@ -497,7 +498,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.10</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.11</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
@@ -676,6 +677,7 @@ async function handleAction(el){
     await bridge.mailRemove(id);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Odłączone');
   }
   if(act==='bill-paid'){await bridge.billPaid(id,el.dataset.cycle);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Zapłacone ✓');}
+  if(act==='bill-unpaid'){await bridge.billUnpaid(id,el.dataset.cycle);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Cofnięto oznaczenie płatności');}
   if(act==='bill-resolved'){await bridge.billResolved(id);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Załatwione ✓');}
   if(act==='agent-finish'){await bridge.finishAgent(id);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Zakończone. Wróci, gdy znów zaczniesz ✓');}
   if(act==='guard-toggle'){
