@@ -290,19 +290,20 @@ function corpFigure(r){
     +px(3,14,3,6,pants)+px(6,14,3,6,pants)
     +'</svg>';
 }
+// Owner (30.11, second pass): the card was too long. One sentence, skills as tags,
+// the last 3 feedings and the last 2 session lines, each on one line.
 function corpRoleCard(r,c){
-  const empty=t=>'<p class="list-empty">'+esc(t)+'</p>';
-  const block=(title,body)=>'<div class="corp-card-block"><h4>'+esc(title)+'</h4>'+body+'</div>';
-  const line=(main,meta)=>'<div class="corp-step"><span class="corp-line">'+esc(main)+'</span>'+(meta?'<span class="row-meta">'+esc(meta)+'</span>':'')+'</div>';
   const book=Object.fromEntries((c.skills||[]).map(k=>[k.name,k]));
+  const day=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.slice(8,10)+'.'+d.slice(5,7):'';
+  const line=(date,text)=>'<li><span class="corp-day">'+esc(day(date))+'</span><span class="corp-one">'+esc(text)+'</span></li>';
+  const list=(title,items,rest)=>items.length?'<h4>'+esc(title)+(rest>0?' <span>+'+rest+'</span>':'')+'</h4><ul class="corp-list">'+items.join('')+'</ul>':'';
+  const skills=r.skills||[],feeds=r.feeds||[],mentions=r.mentions||[];
   return '<div class="corp-card" role="region" aria-label="'+esc('Rola: '+r.name)+'">'
-    +'<div class="corp-card-head">'+corpFigure(r)+''
-    +'<div><strong>'+esc(r.name)+'</strong><span class="row-meta">'+esc(r.status)+'</span></div></div>'
-    +block('Do czego służy',r.agentDescription||r.about?'<p class="corp-desc">'+esc(r.agentDescription||r.about)+'</p>':empty('Brak opisu roli.'))
-    +block('Skille · '+(r.skills||[]).length,(r.skills||[]).length?r.skills.map(k=>line(k.name,k.global?'skill globalny (poza księgą firmy)':(book[k.name]?.simple||''))).join(''):empty('Żaden skill nie jest jeszcze przypisany.'))
-    +block('Nakarmienia · '+(r.feeds||[]).length,(r.feeds||[]).length?r.feeds.map(f=>line(f.what,[f.date,f.role.toLowerCase()==='wszyscy'?'dla wszystkich':''].filter(Boolean).join(' · '))).join(''):empty(r.active?'Jeszcze nic.':'Rola dopiero planowana.'))
-    +block('Co robił · z dziennika sesji',(r.mentions||[]).length?r.mentions.map(m=>line(m.line,m.date)).join(''):empty('Brak wpisów w dzienniku.'))
-    +(r.file?'<p class="corp-file">Plik roli: '+esc(r.file)+'</p>':'')
+    +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status).split(';')[0])+'</span></div></div>'
+    +(skills.length?'<div class="corp-tags">'+skills.map(k=>'<span class="corp-tag" title="'+esc(k.global?'skill globalny':(book[k.name]?.simple||''))+'">'+esc(k.name)+'</span>').join('')+'</div>':'')
+    +list('Nakarmiony',feeds.slice(0,3).map(f=>line(f.date,f.what)),feeds.length-3)
+    +list('Ostatnio',mentions.slice(0,2).map(m=>line(m.date,m.line)),0)
+    +(!skills.length&&!feeds.length&&!mentions.length?'<p class="list-empty">Jeszcze nic tu nie ma.</p>':'')
     +'</div>';
 }
 function renderCorp(){
@@ -312,10 +313,11 @@ function renderCorp(){
   let html=c.branch&&c.branch!=='main'?'<p class="list-empty is-bad">Folder firmy jest na gałęzi '+esc(c.branch)+', nie na main.</p>':'';
   const active=c.roles.filter(r=>r.active).length;
   const picked=c.roles.find(r=>r.name===corpRole);
-  const room=c.roles.length?'<div class="corp-room">'+c.roles.map(r=>'<button type="button" class="corp-desk'+(r.active?'':' is-planned')+(r===picked?' is-picked':'')+'" data-action="corp-role" data-id="'+esc(r.name)+'" aria-pressed="'+(r===picked)+'" title="'+esc(r.name+' · '+r.status)+'">'
+  const planned=c.roles.filter(r=>!r.active);
+  const room=c.roles.length?'<div class="corp-room">'+c.roles.filter(r=>r.active).map(r=>'<button type="button" class="corp-desk'+(r.active?'':' is-planned')+(r===picked?' is-picked':'')+'" data-action="corp-role" data-id="'+esc(r.name)+'" aria-pressed="'+(r===picked)+'" title="'+esc(r.name+' · '+r.status)+'">'
     +''+corpFigure(r)+'<span class="corp-table" aria-hidden="true"></span>'
     +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc(r.fed+' nakarm.'):'planowany')+'</span></button>').join('')+'</div>'
-    +(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij literę, żeby zobaczyć, co robi rola.</p>'):empty(c.teamError);
+    +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room+(c.feedingError?empty(c.feedingError):''));
   const done=c.goals.reduce((n,g)=>n+g.done,0),total=c.goals.reduce((n,g)=>n+g.total,0);
   html+=more('corp-goals','Cele · '+done+' z '+total+' kroków',c.goals.length?c.goals.map(g=>'<div class="corp-goal"><div class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+' z '+g.total+'</b></div>'
