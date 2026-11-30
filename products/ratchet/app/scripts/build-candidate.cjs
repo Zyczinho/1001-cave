@@ -100,7 +100,7 @@ function buildCandidate(options={}){
     channel:'candidate',
     version,
     commit,
-    notes:'Ratchet '+version+' candidate: osobny profil Edge dla małego panelu, uruchamianie bez konsoli, instalator z manifestem. Nie publikować bez testu na komputerze użytkownika.',
+    notes:'Ratchet '+version+' candidate: trzy sekcje pracownika, bez osobnej historii wiedzy. Nie publikować bez testu na komputerze użytkownika.',
     files:manifest.files
   };
   fs.writeFileSync(path.join(output,'latest.candidate.json'),JSON.stringify(candidate,null,2)+'\n',{flag:'wx'});

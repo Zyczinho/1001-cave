@@ -80,6 +80,12 @@ function markPaid(bill,cycle){
   if(!/^\d{4}-\d{2}$/.test(String(cycle||'')))throw Error('Nieprawidłowy miesiąc');
   return {...bill,paid:[...new Set([...bill.paid,cycle])].sort().slice(-24)};
 }
+// Undo only the selected manual-payment month; never alter other cycles.
+function markUnpaid(bill,cycle){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(cycle||'')))throw Error('Nieprawidłowy miesiąc');
+  if(bill.mode!=='manual')throw Error('To nie jest płatność ręczna');
+  return {...bill,paid:bill.paid.filter(m=>m!==cycle)};
+}
 // This month at a glance: every bill with its state, and the totals per currency.
 function monthView(bills,now=new Date()){
   const today=midnight(now),ym=ymOf(today);
@@ -142,4 +148,4 @@ function importStartList(dir,bills,now=new Date()){
   try{fs.renameSync(file,file.replace(/\.json$/,'.zaimportowane.json'));}catch{}
   return {bills:[...bills,...fresh],imported:fresh.length};
 }
-module.exports={SOON_DAYS,CURRENCIES,normalizeBill,normalizeBills,dueDate,billDue,billsNeedingYou,markPaid,monthView,money,dueWords,billReminders,importStartList};
+module.exports={SOON_DAYS,CURRENCIES,normalizeBill,normalizeBills,dueDate,billDue,billsNeedingYou,markPaid,markUnpaid,monthView,money,dueWords,billReminders,importStartList};

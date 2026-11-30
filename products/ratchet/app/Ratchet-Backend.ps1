@@ -3,7 +3,7 @@
 $script:ratchetBackendRoot = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($script:ratchetBackendRoot)) { throw 'Cannot resolve Ratchet-Backend.ps1 location' }
 # Single PowerShell source of truth for the release number and the local port.
-$script:RatchetVersion = '0.2.9'
+$script:RatchetVersion = '0.2.13'
 $script:RatchetPort = 47823
 # Tests run a second, isolated Ratchet on another port without touching the user's copy.
 if ($env:RATCHET_PORT -match '^[1-9][0-9]{3,4}$') { $script:RatchetPort = [int]$env:RATCHET_PORT }

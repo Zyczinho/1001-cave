@@ -80,3 +80,51 @@ test('completed and archived goals, dates, additional steps, role scope and full
     assert.equal(v.roles[0].mentions[0].line,long);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('role instructions outside the project show their real plain descriptions when available',()=>{
+  const dir=corpDir({'CLAUDE.md':team.replace('| x |','| .claude/agents/c.md |'),
+    '.claude/agents/c.md':'skill `sprint-pracy` and skill `nieznany`',
+    'global/sprint-pracy/SKILL.md':skill});
+  try{
+    const v=corpView(dir,path.join(dir,'global'));
+    assert.deepEqual(v.externalSkills,[{name:'sprint-pracy',simple:'Jedno zdanie.',description:'Pełny opis skilla.'}]);
+    assert.deepEqual(v.roles[0].skills.map(s=>s.name),['nieznany','sprint-pracy']);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('structured report distinguishes participants, task, action and method; old report is only a mention',()=>{
+  const {roleMentions}=require('../corp.cjs');
+  const reports=[{date:'2026-11-30',text:'## Sklep\n| zadanie | kto | co zrobił | jak |\n|---|---|---|---|\n| Audyt | Claudiusz, Franek | Sprawdzili ceny | fakt-check |\n| Inne | Franek | Kod | testy |\n- Claudiusz wspomniał o Franku'}];
+  const r=roleMentions('Claudiusz',reports,['Claudiusz','Franek']);
+  assert.deepEqual(r[0],{date:'2026-11-30',line:'Sprawdzili ceny',task:'Audyt',who:'Claudiusz, Franek',how:'fakt-check',structured:true});
+  assert.equal(r.length,2);
+  assert.equal(r[1].structured,false);
+  assert.equal(r[1].task,'Sklep');
+  assert.equal(r[1].who,'Claudiusz');
+});
+test('date groups never classify same-day entries as older, and preserve every entry',()=>{
+  const js=fs.readFileSync(path.join(__dirname,'..','ui','panel.js'),'utf8');
+  const start=js.indexOf('function roleHistoryGroups('),end=js.indexOf('function corpRoleCard(',start);
+  const group=new Function(js.slice(start,end)+';return roleHistoryGroups;')();
+  const items=[...Array.from({length:5},(_,i)=>({date:'2026-11-30',i})),{date:'2026-11-29',i:5},{date:'',i:6}];
+  assert.deepEqual(group(items).map(([d,rows])=>[d,rows.length]),[['2026-11-30',5],['2026-11-29',1],['',1]]);
+});
+
+test('worker card shows assigned skills and participation, but not knowledge history',()=>{
+  const js=fs.readFileSync(path.join(__dirname,'..','ui','panel.js'),'utf8');
+  const start=js.indexOf('function skillPlain('),end=js.indexOf('function renderCorp(',start);
+  const draw=new Function('esc','more','dateKey',js.slice(start,end)+';return corpRoleCard;')(
+    v=>String(v??''),(key,summary,body)=>summary+' '+body,()=> '2026-11-30');
+  const html=draw({name:'Franek',agentDescription:'Wykonawca',skills:[{name:'sprint-pracy'}],
+    feeds:[{date:'2026-11-30',what:'ukryta wiedza'}],mentions:[{date:'2026-11-30',line:'Wykonał audyt',structured:true,task:'Audyt',who:'Franek',how:'testy'},{date:'2026-11-30',line:'Franek wspomniany',structured:false}]},
+    {skills:[{name:'sprint-pracy',simple:'Plan pracy.'}]});
+  assert.ok(html.includes('Pełny opis roli'));
+  assert.ok(html.includes('Umiejętności'));
+  assert.ok(html.includes('sprint pracy'));
+  assert.ok(html.includes('Plan pracy.'));
+  assert.ok(html.includes('Udział w zadaniach'));
+  assert.ok(html.includes('Audyt'));
+  assert.ok(html.includes('Wzmianka: Franek wspomniany'));
+  assert.ok(!html.includes('Nowa wiedza'));
+  assert.ok(!html.includes('ukryta wiedza'));
+});

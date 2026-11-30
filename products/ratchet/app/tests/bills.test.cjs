@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {normalizeBill,billDue,billsNeedingYou,markPaid,monthView,billReminders,importStartList}=require('../bills.cjs');
+const {normalizeBill,billDue,billsNeedingYou,markPaid,markUnpaid,monthView,billReminders,importStartList}=require('../bills.cjs');
 const {normalizeStore}=require('../core.cjs');
 // 22.11: phone, internet and subscriptions were spread across apps and the owner's head.
 // Rachet says only what needs him: a manual bill 3 days before its day, overdue, or a failed payment.
@@ -85,5 +85,19 @@ test('the panel shows bills in "Czeka na Ciebie" and the month in the Liczby tab
   assert.match(js,/tab==='numbers'\?renderNumbers\(\)/);
   assert.doesNotMatch(js,/html\+=renderBills\(\)/);
   const bridge=fs.readFileSync(path.join(__dirname,'..','ui','browser-bridge.js'),'utf8');
-  for(const a of ['bill:save','bill:remove','bill:paid','bill:resolved'])assert.ok(bridge.includes("'"+a+"'"),a);
+  for(const a of ['bill:save','bill:remove','bill:paid','bill:unpaid','bill:resolved'])assert.ok(bridge.includes("'"+a+"'"),a);
+});
+
+test('manual payment can be marked early or after adding a bill and undone for this month only',()=>{
+  const b=bill({title:'T-Mobile',day:28,since:'2026-11-01'});
+  const paid=markPaid(markPaid(b,'2026-11'),'2026-12');
+  assert.equal(monthView([paid],at('2026-11-03')).rows[0].state,'paid');
+  const unpaid=markUnpaid(paid,'2026-11');
+  assert.deepEqual(unpaid.paid,['2026-12']);
+  assert.equal(monthView([unpaid],at('2026-11-03')).rows[0].state,'upcoming');
+  const late=bill({since:'2026-11-15'});
+  assert.equal(monthView([markPaid(late,'2026-11')],at('2026-11-20')).rows[0].state,'paid');
+  assert.throws(()=>markUnpaid(bill({mode:'auto'}),'2026-11'));
+  const js=fs.readFileSync(path.join(__dirname,'..','ui','panel.js'),'utf8');
+  assert.match(js,/function renderNumbers[\s\S]*?bill-unpaid[\s\S]*?bill-paid/);
 });

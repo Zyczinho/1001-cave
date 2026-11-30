@@ -382,3 +382,16 @@ button.corp-desk:hover{border-color:var(--accent)}
 .corp-full p{margin:4px 0}
 .corp-goal-dates{font-size:10px;color:var(--muted);margin:5px 2px;overflow-wrap:anywhere}
 .corp-step .row-title,.corp-step .row-meta,.corp-skill span{white-space:normal;overflow-wrap:anywhere}
+
+/* Short, understandable company cards and single-click goal details. */
+.corp-explain{margin:4px 0 7px;font-size:11px;line-height:1.45;color:var(--muted)}
+.corp-goal-summary{display:block;flex:1;min-width:0;margin-right:8px}
+.corp-goal-summary .corp-goal-head{margin:0 0 5px}
+.corp-goal-summary .corp-bar{display:block}
+.corp-goal-summary .corp-goal-head span{white-space:normal;overflow-wrap:anywhere}
+.bill-toggle{flex-shrink:0}
+.bill-toggle.is-paid{color:var(--good,var(--text))}
+
+/* Worker history: date groups, one line previews, full entries on click. */
+.corp-card .more>summary>.corp-one{flex:1;min-width:0;text-align:left;margin-right:8px}
+.corp-card .more-body .more-body{padding-left:8px;padding-right:8px}
