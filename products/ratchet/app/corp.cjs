@@ -114,15 +114,18 @@ function frontmatterDescription(text){
   const m=fm&&/^description:\s*(.*)$/m.exec(fm[1]);
   return m?m[1].replace(/^["']|["']$/g,'').trim():'';
 }
+function readSkill(folder,name){
+  // Only a directory name, never a path from an agent file.
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name))return null;
+  const text=readText(path.join(folder,name,'SKILL.md'));
+  if(text==null)return null;
+  const simple=/\*\*Prosto:\*\*\s*(.+)/.exec(text);
+  return {name,simple:simple?plain(simple[1]):'',description:frontmatterDescription(text)};
+}
 function readSkills(dir){
   const folder=path.join(dir,'.claude','skills');
   let names;try{names=fs.readdirSync(folder);}catch{return {skills:[],error:'Brak folderu .claude/skills'};}
-  const skills=names.sort().map(name=>{
-    const text=readText(path.join(folder,name,'SKILL.md'));
-    if(text==null)return null;
-    const simple=/\*\*Prosto:\*\*\s*(.+)/.exec(text);
-    return {name,simple:simple?plain(simple[1]):'',description:frontmatterDescription(text)};
-  }).filter(Boolean);
+  const skills=names.sort().map(name=>readSkill(folder,name)).filter(Boolean);
   return {skills,error:skills.length?'':'Brak skilli'};
 }
 
@@ -171,7 +174,7 @@ function figureFor(name,index,looks){
   return {vest:'hsl('+hue+','+(l.dark?'55%,38%':'65%,50%')+')',hair:l.hair??true,beard:!!l.beard,grey:!!l.grey,woman:!!l.woman};
 }
 
-function corpView(dir=DEFAULT_DIR){
+function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROFILE||require('node:os').homedir(),'.claude','skills')){
   if(!fs.existsSync(dir))return {dir,missing:true,error:'Nie ma folderu '+dir};
   const team=readTeam(dir),feeding=readFeeding(dir);
   const g=readGoals(dir),s=readSessions(dir),k=readSkills(dir);
@@ -190,7 +193,9 @@ function corpView(dir=DEFAULT_DIR){
     const shared=feeding.rows.some(f=>f.role.toLowerCase()==='wszyscy'&&f.file.includes('skills/'+skill.name+'/'));
     return {...skill,roles:assigned,scope:shared?'project':assigned.length?'roles':'unknown'};
   });
-  return {dir,branch:branchOf(dir),roles,teamError:team.error,feedingError:feeding.error,
+  const externalNames=[...new Set(roles.flatMap(r=>r.skills.filter(k=>k.global).map(k=>k.name)))];
+  const externalSkills=externalNames.map(name=>readSkill(globalSkillsDir,name)).filter(Boolean);
+  return {dir,branch:branchOf(dir),roles,externalSkills,teamError:team.error,feedingError:feeding.error,
     goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills,skillsError:k.error};
 }
 
