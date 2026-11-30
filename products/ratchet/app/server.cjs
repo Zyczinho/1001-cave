@@ -25,7 +25,7 @@ const {ChatGPTWorkspaceWatcher}=require('./chatgpt-workspace.cjs');
 const {startSignal,updateSignal}=require('./chatgpt-signal.cjs');
 const {Journal,readEvents,daySummary,nextHint,claudeType,chatgptType}=require('./journal.cjs');
 const {recordTopic,parseRegister,buildDayReview,reviewText,dayOf}=require('./day-review.cjs');
-const {normalizeBill,billsNeedingYou,markPaid,monthView,billReminders,importStartList}=require('./bills.cjs');
+const {normalizeBill,billsNeedingYou,markPaid,markUnpaid,monthView,billReminders,importStartList}=require('./bills.cjs');
 const {providerFor,checkMailbox,applyEvents}=require('./mail.cjs');
 const {MailStore,protect,unprotect}=require('./mail-store.cjs');
 const {cachedCorpView}=require('./corp.cjs');
@@ -391,10 +391,11 @@ async function handleAction(key,data) {
   }
   if(key==='mail:remove'){mailStore.remove(data.email);return true;}
   if(key==='mail:check'){await checkAllMail();return mailStore.view();}
-  if(key==='bill:paid'||key==='bill:resolved'){
+  if(key==='bill:paid'||key==='bill:unpaid'||key==='bill:resolved'){
     const i=state.bills.findIndex(x=>x.id===String(data.id||''));
     if(i<0)throw Error('Nie znaleziono rachunku');
-    state.bills[i]=key==='bill:paid'?markPaid(state.bills[i],data.cycle):{...state.bills[i],alert:null};
+    state.bills[i]=key==='bill:paid'?markPaid(state.bills[i],data.cycle)
+      :key==='bill:unpaid'?markUnpaid(state.bills[i],data.cycle):{...state.bills[i],alert:null};
     save();return state.bills[i];
   }
   if(key==='item:save'){
