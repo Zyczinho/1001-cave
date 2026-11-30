@@ -26,7 +26,7 @@ test('roles, feeding counts, progress without rejected steps, sessions newest fi
     assert.deepEqual([v.goals[0].done,v.goals[0].total,v.goals[0].percent],[1,3,33]);
     assert.equal(v.goals[0].steps[1].status,'odrzucone');
     assert.deepEqual(v.sessions.map(s=>s.date),['2026-11-30','2026-11-29']);
-    assert.deepEqual(v.skills,[{name:'s',simple:'Jedno zdanie.',description:'Pełny opis skilla.'}]);
+    assert.deepEqual(v.skills,[{name:'s',simple:'Jedno zdanie.',description:'Pełny opis skilla.',roles:[],scope:'unknown'}]);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 
@@ -58,5 +58,25 @@ test('a role card lists its skills, feedings and what it did in sessions',()=>{
     assert.deepEqual(c.skills,[{name:'s',global:false},{name:'sprint-pracy',global:true},{name:'wdrozenie',global:false}]);
     assert.equal(c.feeds.length,3);
     assert.deepEqual(c.mentions.map(m=>m.line),['Claudiusz zrobił porządek']);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('completed and archived goals, dates, additional steps, role scope and full report lines',()=>{
+  const long='Claudiusz '+ 'x'.repeat(5000);
+  const live=goals.replace('| D | otwarte | | |','| D | otwarte | | |\n| E | otwarte | | |')+
+    '\n## Gotowe\nRozpoczęto: 2026-11-28\nZakończono: 2026-11-30\n| krok | status |\n|---|---|\n| A | zrobione |\n';
+  const dir=corpDir({'CLAUDE.md':team.replace('| x |','| .claude/agents/c.md |'),
+    '.claude/agents/c.md':'skill `s`','biuro/AKTYWNOSC.md':feeding,
+    'cele/CELE.md':live,'cele/ARCHIWUM.md':'## Stary\n| krok | status |\n|---|---|\n| A | zrobione |\n',
+    'raporty/sesje/2026-11-30.md':long,'.claude/skills/s/SKILL.md':skill});
+  try{
+    const v=corpView(dir);
+    assert.equal(v.goals[0].total,4);
+    assert.equal(v.goals[0].archived,false);
+    assert.deepEqual(v.goals.slice(1).map(g=>[g.title,g.archived,g.started,g.finished]),[
+      ['Gotowe',true,'2026-11-28','2026-11-30'],['Stary',true,'','']]);
+    assert.deepEqual(v.skills[0].roles,['Claudiusz']);
+    assert.equal(v.skills[0].scope,'roles');
+    assert.equal(v.roles[0].mentions[0].line,long);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

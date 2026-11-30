@@ -236,7 +236,7 @@ function renderNumbers(){
     html+='<div class="list-head"><h3>Płatności</h3>'+add+'</div>'
       +'<p class="list-empty">Dodaj telefon, internet, czynsz. Rachet przypomni 3 dni przed terminem.</p>';
   }else{
-    const sum=pick=>Object.entries(m.totals).map(([c,t])=>[c,pick(t)]).filter(([,v])=>v>0).map(([c,v])=>money(v,c)).join(' + ')||'0 zł';
+    const sum=pick=>Object.entries(m.totals).map(([c,t])=>[c,pick(t)]).filter(([,v])=>v>0).map(([c,v])=>money(v,c)).join(' · ')||'0 zł';
     const count=st=>m.rows.filter(r=>st.includes(r.state)).length;
     const tile=(value,label,bad)=>'<div class="metric'+(bad?' is-bad':'')+'"><b>'+esc(String(value))+'</b><span>'+esc(label)+'</span></div>';
     const monthName=MONTHS[Number(m.month.slice(5))-1];
@@ -315,14 +315,19 @@ function corpFigure(r){
 function corpRoleCard(r,c){
   const book=Object.fromEntries((c.skills||[]).map(k=>[k.name,k]));
   const day=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.slice(8,10)+'.'+d.slice(5,7):'';
-  const line=(date,text)=>'<li><span class="corp-day">'+esc(day(date))+'</span><span class="corp-one">'+esc(text)+'</span></li>';
-  const list=(title,items,rest)=>items.length?'<h4>'+esc(title)+(rest>0?' <span>+'+rest+'</span>':'')+'</h4><ul class="corp-list">'+items.join('')+'</ul>':'';
+  const key='role-'+encodeURIComponent(r.name)+'-';
+  const line=(group,date,text,index,extra='')=>more(key+group+'-'+index,
+    '<span class="corp-preview"><span class="corp-day">'+esc(day(date)||date)+'</span><span class="corp-one">'+esc(text)+'</span></span>',
+    '<div class="corp-full"><span class="row-meta">'+esc(date||'Data nieznana')+'</span><p>'+esc(text)+'</p>'+(extra?'<p class="row-meta">'+esc(extra)+'</p>':'')+'</div>');
+  const list=(title,group,items,limit)=>items.length?'<h4>'+esc(title)+'</h4>'+items.slice(0,limit).join('')
+    +(items.length>limit?more(key+group+'-all','Pokaż pozostałe ('+(items.length-limit)+')',items.slice(limit).join('')):''):'';
   const skills=r.skills||[],feeds=r.feeds||[],mentions=r.mentions||[];
   return '<div class="corp-card" role="region" aria-label="'+esc('Rola: '+r.name)+'">'
-    +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status).split(';')[0])+'</span></div></div>'
+    +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status))+'</span></div></div>'
+    +(r.agentDescription?more(key+'description','Pełny opis roli','<p class="corp-full">'+esc(r.agentDescription)+'</p>'):'')
     +(skills.length?'<div class="corp-tags">'+skills.map(k=>'<span class="corp-tag" title="'+esc(k.global?'skill globalny':(book[k.name]?.simple||''))+'">'+esc(k.name)+'</span>').join('')+'</div>':'')
-    +list('Nakarmiony',feeds.slice(0,3).map(f=>line(f.date,f.what)),feeds.length-3)
-    +list('Ostatnio',mentions.slice(0,2).map(m=>line(m.date,m.line)),0)
+    +list('Nakarmiony','feed',feeds.map((f,i)=>line('feed',f.date,f.what,i,f.file)),3)
+    +list('Ostatnio','mention',mentions.map((m,i)=>line('mention',m.date,m.line,i)),2)
     +(!skills.length&&!feeds.length&&!mentions.length?'<p class="list-empty">Jeszcze nic tu nie ma.</p>':'')
     +'</div>';
 }
@@ -339,11 +344,16 @@ function renderCorp(){
     +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc(r.fed+' nakarm.'):'planowany')+'</span></button>').join('')+'</div>'
     +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room+(c.feedingError?empty(c.feedingError):''));
-  const done=c.goals.reduce((n,g)=>n+g.done,0),total=c.goals.reduce((n,g)=>n+g.total,0);
-  html+=more('corp-goals','Cele · '+done+' z '+total+' kroków',c.goals.length?c.goals.map(g=>'<div class="corp-goal"><div class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+' z '+g.total+'</b></div>'
+  const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
+  const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
+  const dates=(started,finished)=>'Rozpoczęto: '+(started||'brak daty')+' · Zakończono: '+(finished||'brak daty');
+  const goal=(g,group)=>'<div class="corp-goal"><div class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+' z '+g.total+'</b></div>'
     +'<div class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+g.percent+'" aria-label="'+esc(g.title)+'"><span style="width:'+g.percent+'%"></span></div>'
-    +more('goal-'+g.title,'Kroki',g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+esc([CORP_STEP[s.status],s.note].filter(Boolean).join(' · '))+'</span></div>').join(''))
-    +'</div>').join(''):empty(c.goalsError));
+    +'<div class="corp-goal-dates">'+esc(dates(g.started,g.finished))+'</div>'
+    +more('goal-'+group+'-'+encodeURIComponent(g.title),'Kroki ('+g.steps.length+')',g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+esc([CORP_STEP[s.status],s.note,s.date?'Data: '+s.date:'',s.started?'Start: '+s.started:'',s.finished?'Koniec: '+s.finished:''].filter(Boolean).join(' · '))+'</span></div>').join(''))
+    +'</div>';
+  html+=more('corp-goals','Cele · '+done+' z '+total+' kroków',(current.length?current.map(g=>goal(g,'active')).join(''):empty(c.goalsError||'Brak aktywnych celów.'))
+    +more('corp-goal-archive','Archiwum celów · '+archived.length,archived.length?archived.map(g=>goal(g,'archive')).join(''):empty('Brak zakończonych lub zarchiwizowanych celów.')));
   let sessions;
   if(c.sessions.length){
     const [last,...older]=c.sessions;
@@ -351,7 +361,8 @@ function renderCorp(){
       +older.map(s=>more('sess-'+s.date,esc(s.date),'<div class="corp-session">'+corpMd(s.text)+'</div>')).join('');
   }else sessions=empty(c.sessionsError);
   html+=more('corp-sessions','Dziennik sesji · '+c.sessions.length,sessions);
-  html+=more('corp-skills','Księga skilli · '+c.skills.length,c.skills.length?c.skills.map(k=>more('skill-'+k.name,'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(k.simple||'brak linii „Prosto”')+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>')).join(''):empty(c.skillsError));
+  const scope=k=>k.scope==='project'?'Cały projekt'+(k.roles?.length?' · '+k.roles.join(', '):''):k.roles?.length?'Przypisanie: '+k.roles.join(', '):'Dostępny w projekcie · brak potwierdzonego przypisania';
+  html+=more('corp-skills','Księga skilli · '+c.skills.length,c.skills.length?c.skills.map(k=>more('skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(scope(k))+'</span><span>'+esc(k.simple||'brak linii „Prosto”')+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>')).join(''):empty(c.skillsError));
   return html;
 }
 // Poczta: mailboxes Rachet reads once an hour (read-only) for invoices and failed payments.
@@ -437,7 +448,8 @@ function agentOpen(a){
 function agentNames(a){
   const tool=a.source==='hook'?'Claude':a.source==='browser'?'ChatGPT':'';
   const topic=tool?(a.topic||'Bez tematu'):'';
-  const place=[tool,tool&&String(a.title).toLowerCase()!==tool.toLowerCase()?a.title:''].filter(Boolean).join(' · ');
+  const folder=tool&&String(a.title).toLowerCase()!==tool.toLowerCase()?a.title:'';
+  const place=tool?[tool,folder?'Folder: '+folder:'Bez folderu'].join(' · '):'';
   return {tool,topic,place};
 }
 function waitingRow(a){
@@ -478,9 +490,9 @@ function renderAgents(){
   const order={needs_attention:0,blocked:0,ready:1,working:2,idle:3};
   const sorted=[...a].sort((x,y)=>(order[x.status]??4)-(order[y.status]??4));
   let html='';
-  html+='<div class="list-head"><h3>Agenci</h3><button class="btn tiny secondary" data-action="new" data-collection="agents">+ Dodaj</button></div>';
+  html+='<div class="list-head"><h3>Foldery</h3><button class="btn tiny secondary" data-action="new" data-collection="agents">+ Dodaj</button></div>';
   html+=sorted.length?'<div class="rows">'+sorted.map(renderAgent).join('')+'</div>'
-    :'<p class="list-empty">Nikt teraz nie pracuje. Gdy agent skończy albo będzie Cię potrzebować, dam znać.</p>';
+    :'<p class="list-empty">Brak aktywnych folderów. Gdy zadanie się skończy albo będzie wymagało uwagi, dam znać.</p>';
   return html;
 }
 function renderUpdates(){
