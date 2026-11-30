@@ -1,0 +1,175 @@
+{
+  "version": "0.2.10",
+  "commit": "72eb2c69e38c3d064fb920e4aadcc84344e74d45",
+  "source": "ratchet-updates/latest.json",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "e9c0d40eeedcd15894a704160c1a1969b95847d75798950cc91574fc411fee4a"
+    },
+    {
+      "path": "Ratchet-Backend.ps1",
+      "sha256": "3224944f02991d5426fdd6a1c509e9c63bbec9f81f8e039bc2915b786f64edfa"
+    },
+    {
+      "path": "Ratchet-Kuleczka.ps1",
+      "sha256": "42cbff243163159d6d6c4aca665263d385dfcdae2919e34d2bbc9915cd943d28"
+    },
+    {
+      "path": "Uruchom-Ratchet-Bez-Electron.ps1",
+      "sha256": "fb8ac2ba2068c98894d232ce5a4fbfa4cdd1bc3d16ea437cb01639115d0e0ca0"
+    },
+    {
+      "path": "Instaluj-Ratchet.ps1",
+      "sha256": "679b771b309b7bd50255b9254f7dfde7ce6e89788a2a5babaa329aaa5e2c362d"
+    },
+    {
+      "path": "Apply-Ratchet-Update.ps1",
+      "sha256": "11decb22d7c61c294cce8b908282e9688b9d0daa683457450ac0c6e2b17d47df"
+    },
+    {
+      "path": "Zatrzymaj-Ratchet.ps1",
+      "sha256": "a18e120bb6a0726f73cfdb72c55cd3369383909443555cc1bd9a2d647dad1483"
+    },
+    {
+      "path": "Diagnostyka-Ratchet.ps1",
+      "sha256": "951da468059488e27fcbf62f55fb984ee354ad36657b16cb67c0ce82a5a30960"
+    },
+    {
+      "path": "bills.cjs",
+      "sha256": "7381e8443a06a51631b72377b37b54af9a19ad8b72fa48f0808617c3e6460d65"
+    },
+    {
+      "path": "mail.cjs",
+      "sha256": "41a9f39480a46976c792ff7ac2f7201b6506b2d2b1472336d6024ac00e6c8e01"
+    },
+    {
+      "path": "mail-store.cjs",
+      "sha256": "6e0245f5f7e227c969740a7e27305c29498bfe8b8ea880f1ece46c90acc7e168"
+    },
+    {
+      "path": "core.cjs",
+      "sha256": "9f20b311809b0f5875281181b7eff43b4472f4af5dfc93037978f6b8889ae252"
+    },
+    {
+      "path": "corp.cjs",
+      "sha256": "e1d2748d61d388d3f66401cdb2be30ca21ee69ed6558747ee592f699261b9133"
+    },
+    {
+      "path": "credits.cjs",
+      "sha256": "fd61dc2df5de90e8c572c25fd0e420c923db12a826cec08cd4d057dd8e8baf1b"
+    },
+    {
+      "path": "day-review.cjs",
+      "sha256": "4ee1e95a0de318edcfa569d232c1eddf0b21445e0538117847068f91f5eddd9e"
+    },
+    {
+      "path": "coordinator.cjs",
+      "sha256": "fe1a23a84a9f20f1834b663645cba9d0d07e793654dcfb738abac88cd2c5fa7e"
+    },
+    {
+      "path": "link-refine.cjs",
+      "sha256": "0d3f355b29fe5106dd8660a5d6dacd0715f8643bd56aa5cd749d21cd97f03a53"
+    },
+    {
+      "path": "chatgpt-workspace.cjs",
+      "sha256": "2e453230de79f1de258209298b1b51b5a13585ca73e376fb1293d279e8a22197"
+    },
+    {
+      "path": "chatgpt-signal.cjs",
+      "sha256": "941ea14b2bde15ec0530e807cbd30778c11b69254ab2fc871b37a91ac8468dc2"
+    },
+    {
+      "path": "journal.cjs",
+      "sha256": "068b75c54fab86c9a9787ab5c24d9c7a0ebfaeb0433503830940b70aeaeb5681"
+    },
+    {
+      "path": "server.cjs",
+      "sha256": "b145351b49dc3cecbd07479f5fd61fa9dbd246e3d3c52ffec609283002ffb7fb"
+    },
+    {
+      "path": "updater.cjs",
+      "sha256": "996e64cea7bb1f4aa73de8d77f35cc102cef0f36c4163b67e521d8b239ab54ae"
+    },
+    {
+      "path": "ui/browser-bridge.js",
+      "sha256": "3f8a41360cf6a7c6fd9aa6c6ceebf8a0bbc023e78d21eda4b1e580cc4d7c19d6"
+    },
+    {
+      "path": "ui/icons.js",
+      "sha256": "bf22dfbfd41476fbb7cc3e5ec80dc67960cfc49207542bc575802d9340903d9c"
+    },
+    {
+      "path": "ui/orb.css",
+      "sha256": "5f3ad333c84aacbc3af194328695d0ab4dbf575fcb421052e2a64dc47a94a666"
+    },
+    {
+      "path": "ui/orb.html",
+      "sha256": "69a2fb771db8c0a430dae7f23c0ce8d09bc1f22f225e0254115a4f1bb36be577"
+    },
+    {
+      "path": "ui/orb.js",
+      "sha256": "afffc74eba9b32b78816aef4b9657f262fae0eb9eb4a8b393dca9316085bab35"
+    },
+    {
+      "path": "ui/panel.html",
+      "sha256": "b4c736ef8d1ddaa367ea779507a26c056d588424fa0fc8cde66130566319de27"
+    },
+    {
+      "path": "ui/panel.js",
+      "sha256": "0fc2f8c9cdad3eb1d3f6c75d6f57639bc6fa97bc0f760b3f16c83c1ec140abae"
+    },
+    {
+      "path": "ui/style.css",
+      "sha256": "5f34cfbef5b7ede0297c632b7c65aabb0c6d3c63ed46b4465f12209d0cc6b9b2"
+    },
+    {
+      "path": "scripts/claude-hook.cjs",
+      "sha256": "dfcf24b0fe6528384a3c80713338d90eae75e6f787cbdb08b20d2dd8af8ede2c"
+    },
+    {
+      "path": "scripts/install-claude-hooks.cjs",
+      "sha256": "728d93ad5dcbbf4ae37fd89a153b3bb39fea95c26ef47b117b905b1d90074c8a"
+    },
+    {
+      "path": "straznik/city-route-google-photos.cjs",
+      "sha256": "2c854cc1495a4779cd1b5c3e45fdfeb0c2b59a6a91d3d75a7b0ed011feeb58b4"
+    },
+    {
+      "path": "straznik/city-route-e2e.cjs",
+      "sha256": "79f54a188f2d6e4eb62e456b9887d484c061e00e2a27f37e1cb62d487cd10a84"
+    },
+    {
+      "path": "scripts/remove-claude-hooks.cjs",
+      "sha256": "26504a36c245f7bf2d4de2848c5677a1230e7b2aabd51585cbb23432370e74e8"
+    },
+    {
+      "path": "assets/ratchet.png",
+      "sha256": "527fbeaafde0b9d2cd7d64c7a58010eb8e264716accc90c801390957bbf03194"
+    },
+    {
+      "path": "assets/ratchet.ico",
+      "sha256": "3831c37bf31d598724c2eaf19f8cf865b536113a5f4ce4dcee087b5357b241f8"
+    },
+    {
+      "path": "browser-extension/manifest.json",
+      "sha256": "5aa3e394526a3db70e170839e8a8654ac0d065fd8b8ccd682ac773095b4eb482"
+    },
+    {
+      "path": "browser-extension/background.js",
+      "sha256": "5bf9b03fd9d96b209a22e9badc5215fe1de99a8b1199a8ec4e1911eddcfe8bb6"
+    },
+    {
+      "path": "browser-extension/content.js",
+      "sha256": "4035d8218d0458d13d1c7df5f889bc33b0e43b0f4091c4636511bf233a4e69bf"
+    },
+    {
+      "path": "browser-extension/icon.png",
+      "sha256": "527fbeaafde0b9d2cd7d64c7a58010eb8e264716accc90c801390957bbf03194"
+    },
+    {
+      "path": "browser-extension/CZYTAJ-MNIE.txt",
+      "sha256": "7a38ed9a455fbe2e6a4bc526473180941560107933f35d80769b05263ea6c778"
+    }
+  ]
+}
