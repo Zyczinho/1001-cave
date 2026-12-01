@@ -313,7 +313,7 @@ button:focus-visible{outline:2px solid #9bc9ff;outline-offset:2px}
 /* Liczby: a bill added after this month's day is neither paid nor late, just quiet. */
 .row.is-later .row-title{color:var(--muted)}
 .metric.is-bad b{color:var(--bad)}
-/* Firma (1001 Corp): desks with a letter and eyes, one quiet progress bar per goal. */
+/* Firma (1001 Cave Corp): desks with a letter and eyes, one quiet progress bar per goal. */
 .corp-room{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
 .corp-desk{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:center;min-width:0}
 .corp-desk.is-planned{opacity:.45}

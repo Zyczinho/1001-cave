@@ -273,7 +273,7 @@ function renderCredits(){
   };
   return more('credits','Kredyty Claude · ostatnie 5 h',block(c.hours5)+more('credits-today','Cały dzień',block(c.today)));
 }
-// Firma (1001 Corp): a calm progress bar of the owner's agent company. Read-only view of
+// Firma (1001 Cave Corp): a calm progress bar of the owner's agent company. Read-only view of
 // markdown files in the 1001-cave-corp folder (corp.cjs); edits happen there, in git.
 function corpMd(text){
   const inline=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1');
@@ -345,7 +345,7 @@ function corpRoleCard(r,c){
 function renderCorp(){
   const c=snapshot.corp;
   const empty=msg=>'<p class="list-empty">'+esc(msg)+'</p>';
-  if(!c||c.missing||c.error)return '<div class="list-head"><h3>1001 Corp</h3></div>'+empty(c?.error||'Brak danych firmy.');
+  if(!c||c.missing||c.error)return '<div class="list-head"><h3>1001 Cave Corp</h3></div>'+empty(c?.error||'Brak danych firmy.');
   let html=c.branch&&c.branch!=='main'?'<p class="list-empty is-bad">Folder firmy jest na gałęzi '+esc(c.branch)+', nie na main.</p>':'';
   const active=c.roles.filter(r=>r.active).length;
   const picked=c.roles.find(r=>r.name===corpRole);
