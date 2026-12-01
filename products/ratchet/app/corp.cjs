@@ -103,11 +103,18 @@ function readGoals(dir){
   return {goals,error:goals.length?'':'Brak celów z tabelą (krok | status) w cele/CELE.md'};
 }
 
+// Owner (01.12): a date alone says nothing — every session gets its title. "# Sesja 2026-12-01 — X"
+// gives X; every "## heading" is one more session of that day.
+function headingTitle(line){
+  const h=/^#{1,2}\s+(.+)/.exec(String(line||'').trim());
+  return h?plain(h[1]).replace(/^sesja\s+\d{4}-\d{2}-\d{2}\s*[—–-]?\s*/i,'').trim():'';
+}
+function sessionTitles(text){return String(text||'').split(/\r?\n/).map(headingTitle).filter(Boolean);}
 function readSessions(dir){
   const folder=path.join(dir,'raporty','sesje');
   let files;try{files=fs.readdirSync(folder);}catch{return {sessions:[],error:'Brak folderu raporty/sesje'};}
   const sessions=files.filter(f=>/^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort().reverse().slice(0,14)
-    .map(f=>({date:f.slice(0,10),text:(readText(path.join(folder,f))||'')}));
+    .map(f=>{const text=readText(path.join(folder,f))||'';return {date:f.slice(0,10),titles:sessionTitles(text),text};});
   return {sessions,error:sessions.length?'':'Brak raportów sesji'};
 }
 
@@ -116,15 +123,33 @@ function frontmatterDescription(text){
   const m=fm&&/^description:\s*(.*)$/m.exec(fm[1]);
   return m?m[1].replace(/^["']|["']$/g,'').trim():'';
 }
-function readSkills(dir){
-  const folder=path.join(dir,'.claude','skills');
-  let names;try{names=fs.readdirSync(folder);}catch{return {skills:[],error:'Brak folderu .claude/skills'};}
-  const skills=names.sort().map(name=>{
+// Owner (01.12): show every skill the company really has — the firm's own (centrala),
+// the global ones in ~/.claude/skills (many older than the firm) and those of each
+// workshop folder named by a projekty/*/STAN.md "Folder roboczy" line (e.g. BOX2BOX).
+function skillFolder(folder,where){
+  let names;try{names=fs.readdirSync(folder);}catch{return [];}
+  return names.sort().map(name=>{
     const text=readText(path.join(folder,name,'SKILL.md'));
     if(text==null)return null;
     const simple=/\*\*Prosto:\*\*\s*(.+)/.exec(text);
-    return {name,simple:simple?plain(simple[1]):'',description:frontmatterDescription(text)};
+    return {name,simple:simple?plain(simple[1]):'',description:frontmatterDescription(text),where};
   }).filter(Boolean);
+}
+function workshops(dir){
+  const out=[];let names;
+  try{names=fs.readdirSync(path.join(dir,'projekty'));}catch{return out;}
+  for(const name of names.sort()){
+    const m=/Folder roboczy:\s*`([^`]+)`/.exec(readText(path.join(dir,'projekty',name,'STAN.md'))||'');
+    const folder=m&&m[1].trim();
+    if(folder&&!out.some(w=>w.folder===folder))out.push({name:path.basename(folder.replace(/[\\/]+$/,''))||name,folder});
+  }
+  return out;
+}
+function readSkills(dir,claudeHome){
+  const all=skillFolder(path.join(dir,'.claude','skills'),'firma');
+  if(claudeHome)all.push(...skillFolder(path.join(claudeHome,'skills'),'globalny'));
+  for(const w of workshops(dir))all.push(...skillFolder(path.join(w.folder,'.claude','skills'),w.name));
+  const seen=new Set(),skills=all.filter(k=>!seen.has(k.name)&&seen.add(k.name));
   return {skills,error:skills.length?'':'Brak skilli'};
 }
 
@@ -136,19 +161,25 @@ function branchOf(dir){
 
 // Skills a role uses: named in its agent file ("skill `x`", or any skill of the book in
 // backticks) or touched by one of its feedings. Skills outside the book are global (~/.claude).
-function roleSkills(agentText,feedRows,book){
+function roleSkills(agentText,feedRows,book,own=book){
   const names=new Set();
   for(const m of String(agentText||'').matchAll(/skill[a-z]*\s+`([\w.-]+)`/gi))names.add(m[1]);
   for(const k of book)if(String(agentText||'').includes('`'+k+'`'))names.add(k);
   for(const f of feedRows)for(const m of f.file.matchAll(/skills\/([\w.-]+)\//g))names.add(m[1]);
-  return [...names].sort().map(name=>({name,global:!book.includes(name)}));
+  return [...names].sort().map(name=>({name,global:!own.includes(name)}));
 }
-// What a role did: lines of session reports that name it, newest first.
+// What a role did: lines of session reports that name it, newest first, each with the
+// session (task) it belongs to — "Udział w zadaniach" (owner, 01.12).
 function roleMentions(name,sessions){
   const out=[],re=new RegExp('(^|[^\\p{L}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','iu');
-  for(const s of sessions)for(const line of s.text.split(/\r?\n/)){
-    const clean=plain(line.replace(/^\s*[-*#]+\s*/,''));
-    if(clean&&re.test(clean))out.push({date:s.date,line:clean});
+  for(const s of sessions){
+    let task='';
+    for(const line of s.text.split(/\r?\n/)){
+      const title=headingTitle(line);
+      if(title){task=title;continue;}
+      const clean=plain(line.replace(/^\s*[-*#]+\s*/,''));
+      if(clean&&re.test(clean))out.push({date:s.date,task,line:clean});
+    }
   }
   return out;
 }
@@ -173,22 +204,22 @@ function figureFor(name,index,looks){
   return {vest:'hsl('+hue+','+(l.dark?'55%,38%':'65%,50%')+')',hair:l.hair??true,beard:!!l.beard,grey:!!l.grey,woman:!!l.woman};
 }
 
-function corpView(dir=DEFAULT_DIR){
+function corpView(dir=DEFAULT_DIR,{claudeHome=path.join(require('node:os').homedir(),'.claude')}={}){
   if(!fs.existsSync(dir))return {dir,missing:true,error:'Nie ma folderu '+dir};
   const team=readTeam(dir),feeding=readFeeding(dir);
-  const g=readGoals(dir),s=readSessions(dir),k=readSkills(dir);
-  const book=k.skills.map(x=>x.name),looks=readLooks(dir);
+  const g=readGoals(dir),s=readSessions(dir),k=readSkills(dir,claudeHome);
+  const book=k.skills.map(x=>x.name),own=k.skills.filter(x=>x.where==='firma').map(x=>x.name),looks=readLooks(dir);
   const roles=team.roles.map((r,i)=>{
     const feeds=feeding.rows.filter(f=>{const who=f.role.toLowerCase();return who===r.name.toLowerCase()||(r.active&&who==='wszyscy');}).sort((a,b)=>b.date.localeCompare(a.date));
     const agentText=r.file&&/\.md$/.test(r.file)?readText(path.join(dir,...r.file.split('/'))):null;
     return {...r,figure:figureFor(r.name,i,looks),fed:feeds.length,feeds,agentDescription:frontmatterDescription(agentText),
-      skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book),
+      skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book,own),
       mentions:r.active?roleMentions(r.name,s.sessions):[]};
   });
   // A repo skill is available to the project, but evidence of a role association
   // is not evidence that the skill was actually invoked.
   const skills=k.skills.map(skill=>{
-    const assigned=roles.filter(r=>r.skills.some(x=>x.name===skill.name&&!x.global)).map(r=>r.name);
+    const assigned=roles.filter(r=>r.skills.some(x=>x.name===skill.name)).map(r=>r.name);
     const shared=feeding.rows.some(f=>f.role.toLowerCase()==='wszyscy'&&f.file.includes('skills/'+skill.name+'/'));
     return {...skill,roles:assigned,scope:shared?'project':assigned.length?'roles':'unknown'};
   });
@@ -206,4 +237,4 @@ function cachedCorpView(dir=process.env.RATCHET_CORP_DIR||DEFAULT_DIR,maxAgeMs=2
   return cache.view;
 }
 
-module.exports={tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};
+module.exports={tables,section,roleName,roleSkills,roleMentions,sessionTitles,workshops,corpView,cachedCorpView,DEFAULT_DIR};
