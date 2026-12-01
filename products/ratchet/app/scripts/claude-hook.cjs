@@ -24,7 +24,9 @@ process.stdin.on('end',async()=>{
         notification_type:payload.notification_type||'',
         message:String(payload.message||'').slice(0,200),
         cwd:payload.cwd||'',
-        transcript_path:payload.transcript_path||''
+        transcript_path:payload.transcript_path||'',
+        // "koniec" / "nieistotne" closes the chat: only this flag leaves, never the message.
+        closes:payload.hook_event_name==='UserPromptSubmit'&&require('../chat-close.cjs').closesChat(payload.prompt)
       }),
       // A guard runs the task's proof on Stop; everything else answers at once.
       signal:AbortSignal.timeout(stop?120000:1300)
