@@ -103,11 +103,34 @@ function readGoals(dir){
   return {goals,error:goals.length?'':'Brak celów z tabelą (krok | status) w cele/CELE.md'};
 }
 
+// Owner (01.12): a date alone says nothing — every session gets its title. "# Sesja 2026-12-01 — X"
+// gives X; every "## heading" is one more session of that day.
+function headingTitle(line){
+  const h=/^#{1,2}\s+(.+)/.exec(String(line||'').trim());
+  return h?plain(h[1]).replace(/^sesja\s+\d{4}-\d{2}-\d{2}\s*[—–-]?\s*/i,'').trim():'';
+}
+function sessionTitles(text){return String(text||'').split(/\r?\n/).map(headingTitle).filter(Boolean);}
+// Owner (01.12): skills older than the firm — global (~/.claude/skills) and each workshop
+// folder named by a projekty/*/STAN.md "Folder roboczy" line (e.g. BOX2BOX).
+function workshops(dir){
+  const out=[];let names;
+  try{names=fs.readdirSync(path.join(dir,'projekty'));}catch{return out;}
+  for(const name of names.sort()){
+    const m=/Folder roboczy:\s*`([^`]+)`/.exec(readText(path.join(dir,'projekty',name,'STAN.md'))||'');
+    const folder=m&&m[1].trim();
+    if(folder&&!out.some(w=>w.folder===folder))out.push({name:path.basename(folder.replace(/[\/]+$/,''))||name,folder});
+  }
+  return out;
+}
+function librarySkills(folder){
+  let names;try{names=fs.readdirSync(folder);}catch{return [];}
+  return names.sort().map(name=>readSkill(folder,name)).filter(Boolean);
+}
 function readSessions(dir){
   const folder=path.join(dir,'raporty','sesje');
   let files;try{files=fs.readdirSync(folder);}catch{return {sessions:[],error:'Brak folderu raporty/sesje'};}
   const sessions=files.filter(f=>/^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort().reverse().slice(0,14)
-    .map(f=>({date:f.slice(0,10),text:(readText(path.join(folder,f))||'')}));
+    .map(f=>{const text=readText(path.join(folder,f))||'';return {date:f.slice(0,10),titles:sessionTitles(text),text};});
   return {sessions,error:sessions.length?'':'Brak raportów sesji'};
 }
 
@@ -211,8 +234,13 @@ function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROF
     return {...skill,roles:assigned,scope:shared?'project':assigned.length?'roles':'unknown'};
   });
   const externalNames=[...new Set(roles.flatMap(r=>r.skills.filter(k=>k.global).map(k=>k.name)))];
-  const externalSkills=externalNames.map(name=>readSkill(globalSkillsDir,name)).filter(Boolean);
-  return {dir,branch:branchOf(dir),roles,externalSkills,teamError:team.error,feedingError:feeding.error,
+  const libraries=[{where:'globalny',skills:librarySkills(globalSkillsDir)},
+    ...workshops(dir).map(w=>({where:w.name,skills:librarySkills(path.join(w.folder,'.claude','skills'))}))]
+    .map(l=>({...l,skills:l.skills.filter(x=>!book.includes(x.name)).map(x=>({...x,where:l.where,roles:roles.filter(r=>r.skills.some(k=>k.name===x.name)).map(r=>r.name)}))}))
+    .filter(l=>l.skills.length);
+  const libFind=name=>{for(const l of libraries){const x=l.skills.find(k=>k.name===name);if(x)return x;}return null;};
+  const externalSkills=externalNames.map(name=>readSkill(globalSkillsDir,name)||libFind(name)).filter(Boolean);
+  return {dir,branch:branchOf(dir),roles,externalSkills,libraries,teamError:team.error,feedingError:feeding.error,
     goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills,skillsError:k.error};
 }
 
@@ -226,4 +254,4 @@ function cachedCorpView(dir=process.env.RATCHET_CORP_DIR||DEFAULT_DIR,maxAgeMs=2
   return cache.view;
 }
 
-module.exports={tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};
+module.exports={sessionTitles,workshops,tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};

@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.13',current:'0.2.13'}),
+  checkUpdate:async()=>({available:false,version:'0.2.14',current:'0.2.14'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -249,6 +249,9 @@ function renderNumbers(){
     if(mine.length)html+='<div class="list-head"><h3>Płacisz sam</h3></div><div class="rows">'+mine.map(row).join('')+'</div>';
     if(card.length)html+='<div class="list-head"><h3>Z karty</h3></div><div class="rows">'+card.map(row).join('')+'</div>';
   }
+  // Owner (01.12): a month with nothing charged yet folds into one line at the top.
+  const due=m?.rows?.filter(r=>r.state!=='untracked').length||0;
+  if(!due)html=more('bills-empty','Płatności'+(m?.month?' · '+MONTHS[Number(m.month.slice(5))-1]:'')+' · nic naliczonego',html);
   html+=renderMail();
   html+=renderDayTime();
   html+=renderCredits();
@@ -336,7 +339,7 @@ function corpRoleCard(r,c){
   const instructions=skills.map(k=>more(key+'skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(skillLabel(k.name))+'</b><span>'+esc(skillPlain(book[k.name]))+'</span></span>',
     '<p class="corp-desc">'+esc(book[k.name]?.description||skillPlain(book[k.name]))+'</p>'));
   return '<div class="corp-card" role="region" aria-label="'+esc('Rola: '+r.name)+'">'
-    +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong><span class="corp-about">'+esc(String(r.about||r.status))+'</span></div></div>'
+    +'<div class="corp-card-head"><div><strong>'+esc(r.name)+'</strong>'+(r.title?'<span class="corp-about">'+esc(r.title)+'</span>':'')+'</div></div>'
     +(r.agentDescription?more(key+'description','Pełny opis roli','<p class="corp-full">'+esc(r.agentDescription)+'</p>'):'')
     +more(key+'instructions','Umiejętności · '+skills.length,'<p class="corp-explain">Skille z naszych folderów przypisane temu pracownikowi.</p>'+(instructions.join('')||'<p class="list-empty">Brak przypisanych umiejętności.</p>'))
     +list('Udział w zadaniach','mention',mentions,'Zadania, w których brał udział według raportów. Wzmianki są oznaczone osobno.',participation)
@@ -349,11 +352,10 @@ function renderCorp(){
   let html=c.branch&&c.branch!=='main'?'<p class="list-empty is-bad">Folder firmy jest na gałęzi '+esc(c.branch)+', nie na main.</p>':'';
   const active=c.roles.filter(r=>r.active).length;
   const picked=c.roles.find(r=>r.name===corpRole);
-  const planned=c.roles.filter(r=>!r.active);
   const room=c.roles.length?'<div class="corp-room">'+c.roles.filter(r=>r.active).map(r=>'<button type="button" class="corp-desk'+(r.active?'':' is-planned')+(r===picked?' is-picked':'')+'" data-action="corp-role" data-id="'+esc(r.name)+'" aria-pressed="'+(r===picked)+'" title="'+esc(r.name+' · '+r.status)+'">'
     +''+corpFigure(r)+'<span class="corp-table" aria-hidden="true"></span>'
     +'<span class="corp-name">'+esc(r.name)+'</span>'+(r.title?'<span class="corp-title">'+esc(r.title)+'</span>':'')+'<span class="corp-fed">'+(r.active?esc((r.skills||[]).length+' umiejętności'):'planowany')+'</span></button>').join('')+'</div>'
-    +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
+    +(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room);
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
   const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
@@ -370,12 +372,21 @@ function renderCorp(){
   let sessions;
   if(c.sessions.length){
     const [last,...older]=c.sessions;
-    sessions='<div class="corp-session"><div class="corp-session-date">'+esc(last.date)+'</div>'+corpMd(last.text)+'</div>'
-      +older.map(s=>more('sess-'+s.date,esc(s.date),'<div class="corp-session">'+corpMd(s.text)+'</div>')).join('');
+    // Owner (01.12): date + session title, so a session can be found by its topic.
+    const label=s=>esc(s.date)+(s.titles?.length?' · '+esc(s.titles.join(' · ')):'');
+    sessions=[last,...older].map(s=>more('sess-'+s.date,label(s),'<div class="corp-session">'+corpMd(s.text)+'</div>')).join('');
   }else sessions=empty(c.sessionsError);
   html+=more('corp-sessions','Dziennik sesji · '+c.sessions.length,sessions);
   const scope=k=>k.scope==='project'?'Cały projekt'+(k.roles?.length?' · '+k.roles.join(', '):''):k.roles?.length?'Przypisanie: '+k.roles.join(', '):'Dostępny w projekcie · brak potwierdzonego przypisania';
-  html+=more('corp-skills','Księga skilli (instrukcje) · '+c.skills.length,c.skills.length?c.skills.map(k=>more('skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(scope(k))+'</span><span>'+esc(skillPlain(k))+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>')).join(''):empty(c.skillsError));
+  // Owner (01.12): every skill the company has — the firm's own first, then global and
+  // workshop skills (many older than the firm), each with the roles that use it.
+  const libs=c.libraries||[],libCount=libs.reduce((n,l)=>n+l.skills.length,0);
+  const skillRow=(k,meta)=>more('skill-'+encodeURIComponent(k.name),'<span class="corp-skill"><b>'+esc(k.name)+'</b><span>'+esc(meta)+'</span><span>'+esc(skillPlain(k))+'</span></span>','<p class="corp-desc">'+esc(k.description||'Brak opisu.')+'</p>');
+  const own=c.skills.length?c.skills.map(k=>skillRow(k,scope(k))).join(''):empty(c.skillsError);
+  const WHERE={globalny:'Globalne (~/.claude, także sprzed firmy)'};
+  html+=more('corp-skills','Księga skilli · '+(c.skills.length+libCount),
+    (libs.length?more('skills-firma','Skille firmy · '+c.skills.length,own):own)
+    +libs.map(l=>more('skills-'+encodeURIComponent(l.where),esc((WHERE[l.where]||'Warsztat '+l.where)+' · '+l.skills.length),l.skills.map(k=>skillRow(k,k.roles.length?k.roles.join(', '):'bez roli')).join(''))).join(''));
   return html;
 }
 // Poczta: mailboxes Rachet reads once an hour (read-only) for invoices and failed payments.
@@ -510,7 +521,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.13</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.14</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
