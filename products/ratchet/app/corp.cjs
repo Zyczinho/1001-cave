@@ -1,5 +1,5 @@
 'use strict';
-// 1001 Corp: a calm progress view of the owner's agent company. Read-only: this module
+// 1001 Cave Corp: a calm progress view of the owner's agent company. Read-only: this module
 // only reads markdown files in the corp folder and never writes anything there.
 const fs=require('node:fs');
 const path=require('node:path');
