@@ -30,6 +30,7 @@ const {providerFor,checkMailbox,applyEvents}=require('./mail.cjs');
 const {MailStore,protect,unprotect}=require('./mail-store.cjs');
 const {cachedCorpView}=require('./corp.cjs');
 const {cachedCreditsView}=require('./credits.cjs');
+const {chatAfterEvent,idleChats,reminderText}=require('./chat-close.cjs');
 const {CURRENT_VERSION,checkUpdate,stageUpdate} = require('./updater.cjs');
 const {defaults, normalizeStore, normalizePanelSize, normalizeItem, dueTasks, dueEndTasks, dayKey, validateTarget, launchCommand, mergeRepoData, handoffText, agentHookOutcome, projectName, parseChatUrl, chatProjectName, tidyAgentRows, transcriptTitle, topicFromNote, rowWakes, GUARDS, guardsFor, guardVerdict, splitEvidence, normalizeVerification, browserChatOutcome, BrowserFocus, sessionLive, rowStatus, rowKey, STALE_MS} = require('./core.cjs');
 // Live Claude Code sessions and ChatGPT chats (memory only). The profile keeps one row per project.
@@ -805,7 +806,9 @@ function startHookServer() {
       // Tool calls come often; the title is re-read only when it can have changed.
       const topic=['SessionStart','UserPromptSubmit','Stop'].includes(event)||!prev?.topic
         ?sessionTitle(String(data.transcript_path||''))||prev?.topic||'':prev.topic;
-      sessions.set(id,{id,source:'hook',status:outcome.status,target:cwd,note:outcome.note,topic,updatedAt:new Date().toISOString(),row});
+      const coordinatedRun=!!String(data.coordinator_job_id||'');
+      const chat=coordinatedRun?null:chatAfterEvent(prev?.chat,event,{closes:data.closes===true});
+      sessions.set(id,{id,source:'hook',status:outcome.status,target:cwd,note:outcome.note,topic,updatedAt:new Date().toISOString(),row,title:name,chat});
       upsertRow(row,{title:name,tool:'Claude Code',source:'hook',kind:'folder',target:cwd,note:outcome.note,topic,status:outcome.status});
       save();
       const coordId=String(data.coordinator_job_id||'').slice(0,80);
@@ -860,6 +863,8 @@ function main(){
     state.dayLog=recordTopic(state.dayLog,{at:a.updatedAt,src:a.source==='hook'?'claude':'chatgpt',project:a.title,topic:a.topic,target:a.source==='hook'?a.target:''});
   if(sweepRows()||filled||state.agents.length!==before)save();
   setInterval(()=>{if(sweepRows())save();},60000).unref();coordinatorRunner.reconcile();checkSchedule();
+  // Owner (01.12): a chat left without "koniec" gets one reminder after an hour of silence.
+  setInterval(()=>{for(const s of idleChats(sessions.values())){s.chat.reminded=true;activity(reminderText(s),'reminder','','chat-idle',{agentId:s.row});}},60000).unref();
   appServer=http.createServer((req,res)=>{appRequest(req,res).catch(e=>fail(res,e.message,500));});
   appServer.on('error',e=>{console.error('[ratchet] Server:',e.message);process.exit(1);});
   appServer.listen(PORT,'127.0.0.1',()=>console.log('Ratchet '+CURRENT_VERSION+' start: http://127.0.0.1:'+PORT+' commit '+(BUILD.commit||'dev')));
