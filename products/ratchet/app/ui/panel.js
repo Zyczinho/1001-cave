@@ -352,7 +352,7 @@ function renderCorp(){
   const planned=c.roles.filter(r=>!r.active);
   const room=c.roles.length?'<div class="corp-room">'+c.roles.filter(r=>r.active).map(r=>'<button type="button" class="corp-desk'+(r.active?'':' is-planned')+(r===picked?' is-picked':'')+'" data-action="corp-role" data-id="'+esc(r.name)+'" aria-pressed="'+(r===picked)+'" title="'+esc(r.name+' · '+r.status)+'">'
     +''+corpFigure(r)+'<span class="corp-table" aria-hidden="true"></span>'
-    +'<span class="corp-name">'+esc(r.name)+'</span><span class="corp-fed">'+(r.active?esc((r.skills||[]).length+' umiejętności'):'planowany')+'</span></button>').join('')+'</div>'
+    +'<span class="corp-name">'+esc(r.name)+'</span>'+(r.title?'<span class="corp-title">'+esc(r.title)+'</span>':'')+'<span class="corp-fed">'+(r.active?esc((r.skills||[]).length+' umiejętności'):'planowany')+'</span></button>').join('')+'</div>'
     +(planned.length?'<p class="corp-planned">Planowane: '+esc(planned.map(r=>r.name).join(', '))+'</p>':'')+(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room);
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);

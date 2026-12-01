@@ -49,7 +49,9 @@ function readTeam(dir){
     const cell=r[col(t,'rola')]||'',name=roleName(cell),status=plain(r[col(t,'status')]);
     const about=plain(cell.replace(/^\s*\*\*[^*]+\*\*\s*[—–-]?\s*/,'')).replace(/^[—–-]\s*/,'');
     const file=col(t,'plik')>=0?plain(r[col(t,'plik')]).replace(/^[—–-]$/,''):'';
-    return {name,letter:(name[0]||'?').toUpperCase(),status,active:!/planowan/i.test(status),about:about===name?'':about,file};
+    // Short job title under the figure (owner, 01.12): "Chief of Staff", "opiekun kontekstu" — text before the first : , ( —
+    const title=(t=>t===name?'':t)(about===name?'':about.split(/[:,(—–]/)[0].trim());
+    return {name,letter:(name[0]||'?').toUpperCase(),status,active:!/planowan/i.test(status),about:about===name?'':about,title,file};
   }).filter(r=>r.name);
   return {roles,error:roles.length?'':'Tabela zespołu jest pusta'};
 }

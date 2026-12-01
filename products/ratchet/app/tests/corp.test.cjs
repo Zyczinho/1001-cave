@@ -12,7 +12,7 @@ function corpDir(files){
   }
   return dir;
 }
-const team='## Zespół (aktualny)\n| rola | plik | status |\n|---|---|---|\n| **Claudiusz** — szef | x | aktywny |\n| **Franek** — wykonawca | y | aktywny (pilot) |\n| Web (strona, UI) | — | planowany |\n\n## Jak pracujemy\n';
+const team='## Zespół (aktualny)\n| rola | plik | status |\n|---|---|---|\n| **Claudiusz** — Chief of Staff, szef | x | aktywny |\n| **Franek** — wykonawca | y | aktywny (pilot) |\n| Web (strona, UI) | — | planowany |\n\n## Jak pracujemy\n';
 const feeding='| data | rola | czym nakarmiona | plik |\n|---|---|---|---|\n| 2026-11-30 | Claudiusz | a | f |\n| 2026-11-30 | Claudiusz | b | f |\n| 2026-11-30 | wszyscy | c | f |\n';
 const goals='# Cele\n\n## Struktura\n| krok | status | data | uwaga |\n|---|---|---|---|\n| A | zrobione | | |\n| B | odrzucone | | zmiana planu |\n| C | w toku | | |\n| D | otwarte | | |\n';
 const skill='---\nname: s\ndescription: Pełny opis skilla.\n---\n\n**Prosto:** Jedno zdanie.\n';
@@ -23,6 +23,7 @@ test('roles, feeding counts, progress without rejected steps, sessions newest fi
   try{
     const v=corpView(dir);
     assert.deepEqual(v.roles.map(r=>[r.letter,r.name,r.fed]),[['C','Claudiusz',3],['F','Franek',1],['W','Web',0]]);
+    assert.deepEqual(v.roles.map(r=>r.title),['Chief of Staff','wykonawca','']);
     assert.deepEqual([v.goals[0].done,v.goals[0].total,v.goals[0].percent],[1,3,33]);
     assert.equal(v.goals[0].steps[1].status,'odrzucone');
     assert.deepEqual(v.sessions.map(s=>s.date),['2026-11-30','2026-11-29']);
