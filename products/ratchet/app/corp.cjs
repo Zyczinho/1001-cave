@@ -231,6 +231,36 @@ function figureFor(name,index,looks){
   return {vest:'hsl('+hue+','+(l.dark?'55%,38%':'65%,50%')+')',hair:l.hair??true,beard:!!l.beard,grey:!!l.grey,woman:!!l.woman};
 }
 
+// 15.12 (owner, bolączka nr 1-2): "Gdzie skończyłem" — per project one line of where work
+// stopped (the "## Teraz" section of projekty/<name>/STAN.md, Olek keeps it) plus a ready
+// brief for "Kontynuuj", so a new Claude session starts from STAN instead of old chats.
+function oneLine(text,max=260){
+  const para=String(text||'').split(/\r?\n\s*\r?\n/).map(p=>p.trim()).find(Boolean)||'';
+  const flat=plain(para.replace(/^[-*]\s+/gm,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')).replace(/\s+/g,' ');
+  return flat.length>max?flat.slice(0,max-1).replace(/\s+\S*$/,'')+'…':flat;
+}
+function readProjects(dir){
+  let names;try{names=fs.readdirSync(path.join(dir,'projekty'));}catch{return [];}
+  const out=[];
+  for(const name of names){
+    const file=path.join(dir,'projekty',name,'STAN.md'),text=readText(file);
+    if(text==null)continue;
+    const first=text.split(/\r?\n/).find(l=>/^#\s/.test(l))||'';
+    const title=plain(first.replace(/^#\s+/,'').replace(/^STAN\s*[—–-]\s*/i,''))||name;
+    const updated=(/Aktualizacja:\s*(\d{4}-\d{2}-\d{2})/.exec(text)||[])[1]||'';
+    const folder=((/Folder roboczy:\s*`([^`]+)`/.exec(text)||[])[1]||'').trim();
+    const now=oneLine(section(text,'Teraz'));
+    let mtime=0;try{mtime=fs.statSync(file).mtimeMs;}catch{}
+    const short=title.replace(/\s*\(.*\)\s*$/,'');
+    const brief=['▶ Claudiusz: kontynuujemy projekt '+short+'.',
+      'Brief: '+file+' (sekcja „Teraz”, nie czytaj starej historii).',
+      now?'Gdzie skończyłem: '+now:'Gdzie skończyłem: brak sekcji „Teraz” w STAN — Olek ją uzupełni.',
+      folder?'Folder roboczy: '+folder:''].filter(Boolean).join('\n');
+    out.push({name,title,updated,folder,now,brief,mtime});
+  }
+  return out.sort((a,b)=>b.mtime-a.mtime).map(({mtime,...p})=>({...p,changed:new Date(mtime||0).toISOString()}));
+}
+
 function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROFILE||require('node:os').homedir(),'.claude','skills')){
   if(!fs.existsSync(dir))return {dir,missing:true,error:'Nie ma folderu '+dir};
   const team=readTeam(dir),feeding=readFeeding(dir);
@@ -260,7 +290,7 @@ function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROF
   const libFind=name=>{for(const l of libraries){const x=l.skills.find(k=>k.name===name);if(x)return x;}return null;};
   const externalSkills=externalNames.map(name=>readSkill(globalSkillsDir,name)||libFind(name)).filter(Boolean);
   return {dir,branch:branchOf(dir),roles,externalSkills,libraries,teamError:team.error,feedingError:feeding.error,
-    goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills,skillsError:k.error};
+    projects:readProjects(dir),goals:g.goals,goalsError:g.error,sessions:s.sessions,sessionsError:s.error,skills,skillsError:k.error};
 }
 
 // The panel polls every few seconds; the files change a few times a day.
@@ -273,4 +303,4 @@ function cachedCorpView(dir=process.env.RATCHET_CORP_DIR||DEFAULT_DIR,maxAgeMs=2
   return cache.view;
 }
 
-module.exports={freshness,readGoals,STALE_DAYS,sessionTitles,workshops,tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};
+module.exports={readProjects,oneLine,freshness,readGoals,STALE_DAYS,sessionTitles,workshops,tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};

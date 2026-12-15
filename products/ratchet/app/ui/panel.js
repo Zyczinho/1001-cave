@@ -354,6 +354,11 @@ function corpRoleCard(r,c){
     +list('Udział w zadaniach','mention',mentions,'Zadania, w których brał udział według raportów. Wzmianki są oznaczone osobno.',participation)
     +'</div>';
 }
+// Clipboard: the panel runs on 127.0.0.1 (secure context); the textarea path is the fallback.
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);return true;}catch{}
+  try{const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok;}catch{return false;}
+}
 function renderCorp(){
   const c=snapshot.corp;
   const empty=msg=>'<p class="list-empty">'+esc(msg)+'</p>';
@@ -366,6 +371,12 @@ function renderCorp(){
     +'<span class="corp-name">'+esc(r.name)+'</span>'+(r.title?'<span class="corp-title">'+esc(r.title)+'</span>':'')+'<span class="corp-fed">'+(r.active?esc((r.skills||[]).length+' umiejętności'):'planowany')+'</span></button>').join('')+'</div>'
     +(picked?corpRoleCard(picked,c):'<p class="list-empty">Kliknij ludzika, żeby zobaczyć, co robi.</p>'):empty(c.teamError);
   html+=more('corp-team','Zespół · '+active+' '+(active===1?'aktywna rola':'aktywne role'),room);
+  // "Gdzie skończyłem": one line per project from STAN ("## Teraz"); "Kontynuuj" copies a brief.
+  const projects=c.projects||[];
+  html+=more('corp-projects','Gdzie skończyłem · '+projects.length,projects.length
+    ?'<p class="corp-explain">Kliknij „Kontynuuj”, wklej w nowej sesji Claude — zacznie od STAN, nie od starych czatów.</p><div class="rows">'+projects.map(p=>'<article class="row"><div class="row-main"><span class="row-title">'+esc(p.title)+'</span><span class="row-meta">'+esc([p.updated?'STAN z '+p.updated:'',p.now||'Brak sekcji „Teraz” w STAN.'].filter(Boolean).join(' · '))+'</span></div>'
+      +'<button type="button" class="btn tiny secondary" data-action="corp-continue" data-id="'+esc(p.name)+'" title="Skopiuj brief do nowej sesji">Kontynuuj</button></article>').join('')+'</div>'
+    :empty('Brak plików projekty/*/STAN.md.'));
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
   const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
   const dates=(started,finished)=>[started?'Rozpoczęto: '+started:'',finished?'Zakończono: '+finished:''].filter(Boolean).join(' · ');
@@ -531,7 +542,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.16</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.17</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
@@ -669,6 +680,7 @@ async function handleAction(el){
   }
   if(act==='template')showModal('schedule','',templateMap[el.dataset.template]);
   if(act==='switch'){tab=el.dataset.tab;render();}
+  if(act==='corp-continue'){const p=(snapshot.corp?.projects||[]).find(x=>x.name===el.dataset.id);if(p)copyText(p.brief).then(ok=>toast(ok?'Brief skopiowany. Wklej go w nowej sesji Claude.':'Nie udało się skopiować. Brief jest w projekty/'+p.name+'/STAN.md.'));}
   if(act==='corp-role'){corpRole=corpRole===el.dataset.id?'':el.dataset.id;render();}
   if(act==='activity-remove'){
     await bridge.removeActivity(id);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Sygnał usunięty');
