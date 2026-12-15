@@ -359,7 +359,7 @@ async function copyText(text){
   try{await navigator.clipboard.writeText(text);return true;}catch{}
   try{const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok;}catch{return false;}
 }
-// Notatki głosowe (0.2.18): iPhone -> iCloud Drive/VoiceInbox -> text on this computer.
+// Notatki głosowe (0.2.19): iPhone -> iCloud Drive/VoiceInbox -> text on this computer.
 function renderVoice(){
   const v=snapshot.voice;if(!v)return '';
   const st=[];
@@ -557,7 +557,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.18</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.19</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;

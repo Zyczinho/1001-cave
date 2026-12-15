@@ -4,7 +4,7 @@
 // once: "Czat X czeka: koniec / wracam / nieistotne". No model calls, zero tokens.
 // The hook sends only a yes/no flag (closes), never the text of the owner's message.
 const CLOSE_RE=/^\s*(koniec|wrap[\s-]?up|wrapup|do widzenia|do zobaczenia|nieistotne|nie zapisuj|zamknij dzie[nń]|podsumuj dzie[nń])\b/i;
-const IDLE_MS=60*60*1000;
+const IDLE_MS=30*60*1000; // 16.12 (owner): 30 min, było 60
 function closesChat(prompt){return CLOSE_RE.test(String(prompt||'').slice(0,200));}
 
 // Chat bookkeeping per session, updated on every hook event.
@@ -25,6 +25,6 @@ function idleChats(sessions,now=Date.now(),idleMs=IDLE_MS){
   });
 }
 function reminderText(s){
-  return 'Czat „'+(s.topic||s.title||'Claude Code')+'” czeka od godziny: koniec / wracam / nieistotne';
+  return 'Czat „'+(s.topic||s.title||'Claude Code')+'” czeka od 30 min: koniec / wracam / nieistotne';
 }
 module.exports={CLOSE_RE,IDLE_MS,closesChat,chatAfterEvent,idleChats,reminderText};
