@@ -101,7 +101,7 @@ const bridge=window.ratchet||{
   billUnpaid:async()=>toast('Podgląd: cofanie płatności działa w aplikacji Windows'),
   billResolved:async()=>toast('Podgląd: „Załatwione” działa w aplikacji Windows'),
   mailAdd:async()=>{throw Error('Podłączanie poczty działa w aplikacji Windows.');},
-  mailCheck:async()=>{},
+  mailCheck:async()=>{},voiceCheck:async()=>({}),voiceOlek:async()=>({brief:''}),
   mailRemove:async()=>{}
 };
 function health(){
@@ -359,6 +359,20 @@ async function copyText(text){
   try{await navigator.clipboard.writeText(text);return true;}catch{}
   try{const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok;}catch{return false;}
 }
+// Notatki głosowe (0.2.18): iPhone -> iCloud Drive/VoiceInbox -> text on this computer.
+function renderVoice(){
+  const v=snapshot.voice;if(!v)return '';
+  const st=[];
+  if(v.missing?.length)st.push('<p class="list-empty is-bad">Brakuje: '+esc(v.missing.join(', '))+'.</p>');
+  if(!v.inbox)st.push('<p class="list-empty">Nie widzę folderu VoiceInbox w iCloud Drive. Zainstaluj iCloud dla Windows i ustaw skrót „Notatka głosowa” na iPhonie.</p>');
+  else st.push('<p class="corp-explain">Skrzynka: '+esc(v.inbox)+(v.waiting?' · czeka '+v.waiting:'')+(v.working?' · zamieniam na tekst…':'')+'</p>');
+  if(v.lastError)st.push('<p class="list-empty is-bad">'+esc(v.lastError)+(v.stuck?' · '+v.stuck+' nagrań zostało w iCloud po 3 próbach':'')+'</p>');
+  const rows=(v.notes||[]).map(n=>'<article class="row"><div class="row-main"><span class="row-title">'+esc(n.text.slice(0,140)||'(pusta)')+'</span><span class="row-meta">'+esc(n.date+(n.sent?' · u Olka':''))+'</span></div>'
+    +'<button type="button" class="btn tiny '+(n.sent?'ghost':'secondary')+'" data-action="voice-olek" data-id="'+esc(n.base)+'" title="Skopiuj notatkę jako wiadomość do Olka">do Olka</button></article>').join('');
+  return more('corp-voice','Notatki głosowe · '+(v.notes||[]).length,st.join('')
+    +(rows?'<div class="rows">'+rows+'</div>':'<p class="list-empty">Jeszcze nie ma notatek.</p>')
+    +'<button class="btn tiny ghost" data-action="voice-check">Sprawdź teraz</button> <button class="btn tiny ghost" data-action="open" data-kind="folder" data-target="'+esc(v.notesDir)+'">Otwórz folder</button>');
+}
 function renderCorp(){
   const c=snapshot.corp;
   const empty=msg=>'<p class="list-empty">'+esc(msg)+'</p>';
@@ -377,6 +391,7 @@ function renderCorp(){
     ?'<p class="corp-explain">Kliknij „Kontynuuj”, wklej w nowej sesji Claude — zacznie od STAN, nie od starych czatów.</p><div class="rows">'+projects.map(p=>'<article class="row"><div class="row-main"><span class="row-title">'+esc(p.title)+'</span><span class="row-meta">'+esc([p.updated?'STAN z '+p.updated:'',p.now||'Brak sekcji „Teraz” w STAN.'].filter(Boolean).join(' · '))+'</span></div>'
       +'<button type="button" class="btn tiny secondary" data-action="corp-continue" data-id="'+esc(p.name)+'" title="Skopiuj brief do nowej sesji">Kontynuuj</button></article>').join('')+'</div>'
     :empty('Brak plików projekty/*/STAN.md.'));
+  html+=renderVoice();
   const current=c.goals.filter(g=>!g.archived),archived=c.goals.filter(g=>g.archived);
   const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
   const dates=(started,finished)=>[started?'Rozpoczęto: '+started:'',finished?'Zakończono: '+finished:''].filter(Boolean).join(' · ');
@@ -542,7 +557,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.17</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.18</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;
@@ -681,6 +696,8 @@ async function handleAction(el){
   if(act==='template')showModal('schedule','',templateMap[el.dataset.template]);
   if(act==='switch'){tab=el.dataset.tab;render();}
   if(act==='corp-continue'){const p=(snapshot.corp?.projects||[]).find(x=>x.name===el.dataset.id);if(p)copyText(p.brief).then(ok=>toast(ok?'Brief skopiowany. Wklej go w nowej sesji Claude.':'Nie udało się skopiować. Brief jest w projekty/'+p.name+'/STAN.md.'));}
+  if(act==='voice-olek'){const r=await bridge.voiceOlek(el.dataset.id);const ok=await copyText(r.brief);if(!DEMO)snapshot=await bridge.snapshot();render();toast(ok?'Skopiowane. Wklej w sesji Claude — Olek rozbije notatkę na fakty.':'Nie udało się skopiować.');}
+  if(act==='voice-check'){toast('Sprawdzam skrzynkę…');await bridge.voiceCheck();if(!DEMO)snapshot=await bridge.snapshot();render();}
   if(act==='corp-role'){corpRole=corpRole===el.dataset.id?'':el.dataset.id;render();}
   if(act==='activity-remove'){
     await bridge.removeActivity(id);if(!DEMO)snapshot=await bridge.snapshot();render();toast('Sygnał usunięty');

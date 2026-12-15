@@ -32,6 +32,7 @@ const {cachedCorpView}=require('./corp.cjs');
 const {cachedCreditsView}=require('./credits.cjs');
 const {pageToLink}=require('./page-capture.cjs');
 const {readLimit,limitAlert}=require('./claude-limit.cjs');
+const {VoiceInbox,olekBrief}=require('./voice.cjs');
 const {chatAfterEvent,idleChats,reminderText}=require('./chat-close.cjs');
 const {CURRENT_VERSION,checkUpdate,stageUpdate} = require('./updater.cjs');
 const {defaults, normalizeStore, normalizePanelSize, normalizeItem, dueTasks, dueEndTasks, dayKey, validateTarget, launchCommand, mergeRepoData, handoffText, agentHookOutcome, projectName, parseChatUrl, chatProjectName, tidyAgentRows, transcriptTitle, topicFromNote, rowWakes, GUARDS, guardsFor, guardVerdict, splitEvidence, normalizeVerification, browserChatOutcome, BrowserFocus, sessionLive, rowStatus, rowKey, STALE_MS} = require('./core.cjs');
@@ -241,7 +242,9 @@ async function checkAllMail(){
     }
   }finally{mailChecking=false;}
 }
-function snapshot() {return {state,github,githubError,platform:process.platform,chatgptWorkspaceReady:chatgptWatcher.isConfigured(),today:today(),
+// 0.2.18: voice notes from iCloud Drive/VoiceInbox, transcribed locally (voice.cjs).
+const voiceInbox=new VoiceInbox({onNote:n=>{try{activity('Nowa notatka głosowa: '+n.text.slice(0,80),'reminder','','voice-note');save();}catch{}}});
+function snapshot() {return {voice:voiceInbox.view(),state,github,githubError,platform:process.platform,chatgptWorkspaceReady:chatgptWatcher.isConfigured(),today:today(),
   bills:{needing:billsNeedingYou(state.bills).map(x=>({id:x.bill.id,kind:x.kind,cycle:x.cycle||'',due:x.due||'',daysLeft:x.daysLeft??null})),month:monthView(state.bills)},corp:cachedCorpView(),credits:{...cachedCreditsView(),limit:readLimit(LIMIT_FILE)},
   mail:{accounts:mailStore?mailStore.view():[],checking:mailChecking},
   // Guards a Claude row can switch on (pilot: City Route photos).
@@ -404,6 +407,8 @@ async function handleAction(key,data) {
     return {changes:found.changes};
   }
   if(key==='mail:remove'){mailStore.remove(data.email);return true;}
+  if(key==='voice:check'){await voiceInbox.tick();return voiceInbox.view();}
+  if(key==='voice:olek'){const n=voiceInbox.view(1000).notes.find(x=>x.base===String(data.base||''));if(!n)throw Error('Nie ma takiej notatki');voiceInbox.markSent(n.base);return {brief:olekBrief(n)};}
   if(key==='mail:check'){await checkAllMail();return mailStore.view();}
   if(key==='bill:paid'||key==='bill:unpaid'||key==='bill:resolved'){
     const i=state.bills.findIndex(x=>x.id===String(data.id||''));
@@ -899,6 +904,7 @@ function main(){
   setInterval(checkSchedule,15000);
   // Claude 5-hour limit: one Windows notification per window at 75%.
   checkLimit();setInterval(()=>checkLimit(),60000).unref();
+  setTimeout(()=>voiceInbox.tick().catch(()=>{}),30000).unref();setInterval(()=>voiceInbox.tick().catch(()=>{}),60000).unref();
   // Mail: two minutes after start, then every hour.
   setTimeout(()=>checkAllMail().catch(()=>{}),120000).unref();
   setInterval(()=>checkAllMail().catch(()=>{}),MAIL_EVERY_MS).unref();
