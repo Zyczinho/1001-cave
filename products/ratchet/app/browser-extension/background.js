@@ -55,3 +55,33 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     })
   }).catch(() => { /* Rachet is closed: nothing to do. */ });
 });
+
+// "Dodaj do Ratcheta": icon, right-click menu or Alt+Shift+R. Only the tab you clicked is
+// sent (address + title). activeTab grants that one tab for that one click; there is no
+// access to other tabs or to browsing history.
+const ADD_MENU = 'rachet-add-page';
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: ADD_MENU, title: 'Dodaj do Ratcheta', contexts: ['page', 'link'] }, () => void chrome.runtime.lastError);
+});
+function badge(tabId, text, color) {
+  chrome.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
+  chrome.action.setBadgeText({ tabId, text }).catch(() => {});
+  setTimeout(() => chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {}), 2500);
+}
+async function addPage(tab, url, title) {
+  if (!tab || !/^https?:\/\//.test(String(url || ''))) { if (tab) badge(tab.id, '!', '#c0392b'); return; }
+  try {
+    const res = await fetch(RACHET + 'browser-page', { method: 'POST', headers: HEADERS, body: JSON.stringify({ url, title }) });
+    badge(tab.id, res.ok ? '✓' : '!', res.ok ? '#2e7d32' : '#c0392b');
+  } catch { badge(tab.id, '!', '#c0392b'); /* Rachet is closed */ }
+}
+chrome.action.onClicked.addListener(tab => addPage(tab, tab.url, tab.title));
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== ADD_MENU) return;
+  // Right-click on a link adds that link (title = its text); elsewhere, the page itself.
+  if (info.linkUrl) addPage(tab, info.linkUrl, info.selectionText || '');
+  else addPage(tab, tab.url, tab.title);
+});
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'add-page') addPage(tab, tab?.url, tab?.title);
+});

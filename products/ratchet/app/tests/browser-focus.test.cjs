@@ -53,7 +53,8 @@ test('a quiet poll ends empty so the extension asks again',async()=>{
 test('extension: finds the open tab without the tabs permission, new tab only as a fallback',()=>{
   const dir=path.join(__dirname,'..','browser-extension');
   const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
-  assert.equal(manifest.permissions,undefined);
+  // 0.2.16: "Dodaj stronę" needs only the clicked tab and the right-click menu, never "tabs" or history.
+  assert.deepEqual(manifest.permissions,['activeTab','contextMenus']);
   assert.deepEqual(manifest.host_permissions,['http://127.0.0.1:47823/*']);
   const background=fs.readFileSync(path.join(dir,'background.js'),'utf8');
   const found=background.indexOf('chrome.tabs.update(tab.id, { active: true })');

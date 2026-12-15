@@ -1,9 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Rachet — ChatGPT skończył",
-  "version": "0.3.0",
-  "description": "Daje znać Rachetowi, gdy ChatGPT skończy odpowiadać, i pokazuje otwartą kartę z rozmową. Nie czyta treści rozmów.",
+  "name": "Rachet — ChatGPT skończył i Dodaj stronę",
+  "version": "0.4.0",
+  "description": "Daje znać Rachetowi, gdy ChatGPT skończy odpowiadać, i dodaje do Linków kartę, którą sam klikniesz. Nie czyta treści rozmów ani historii przeglądania.",
   "icons": { "128": "icon.png" },
+  "action": { "default_title": "Dodaj do Ratcheta", "default_icon": { "128": "icon.png" } },
+  "commands": {
+    "add-page": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Dodaj do Ratcheta" }
+  },
+  "permissions": ["activeTab", "contextMenus"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://chatgpt.com/*"], "js": ["content.js"], "run_at": "document_idle" }

@@ -1,4 +1,4 @@
-Rachet — ChatGPT skończył (wtyczka do Microsoft Edge)
+Rachet — ChatGPT skończył i Dodaj stronę (wtyczka do Microsoft Edge)
 
 Co robi
 - Gdy ChatGPT skończy odpowiadać w karcie, której akurat nie oglądasz, Rachet
@@ -6,6 +6,15 @@ Co robi
   już otwarta. Nową kartę otwiera tylko wtedy, gdy takiej karty nie ma.
 - Milczy, gdy patrzysz na tę kartę albo odpowiedź trwała krócej niż 15 sekund.
 - W Rachecie, w zakładce Agenci, rozmowa widnieje jako "Pracuje" albo "Gotowe".
+
+Dodaj do Ratcheta (od 0.2.16)
+- Ikona Racheta na pasku, prawy klik -> "Dodaj do Ratcheta" albo Alt+Shift+R:
+  adres i tytuł tej karty trafiają do Linków. Prawy klik na linku dodaje ten link.
+- Oferty z pracuj.pl, linkedin.com/jobs, rocketjobs.pl, justjoin.it -> grupa "Praca",
+  reszta -> "Dodane". Ten sam adres drugi raz nie robi duplikatu.
+- Na ikonie mignie ✓ (dodano) albo ! (Rachet wyłączony / to nie jest strona www).
+- Uprawnienia: activeTab (tylko karta, którą klikniesz, tylko w chwili kliknięcia)
+  i contextMenus (pozycja w menu). Rachet nie widzi innych kart ani historii.
 
 Czego nie robi
 - Nie czyta treści rozmów. Sprawdza tylko, czy na ekranie jest przycisk

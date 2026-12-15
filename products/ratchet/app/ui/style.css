@@ -407,3 +407,8 @@ button.corp-desk:hover{border-color:var(--accent)}
 .bill-status.is-bad{color:var(--bad)}
 .more-actions{display:flex;justify-content:flex-end;margin-top:10px}
 .corp-sleep{font-style:normal;color:var(--warn)}
+
+/* Limit 5 h 0.2.16: red bar from 75%. */
+.limit-goal{margin-bottom:10px}
+.limit-high .corp-bar span{background:#c0392b}
+.limit-high .corp-goal-head b{color:#c0392b}

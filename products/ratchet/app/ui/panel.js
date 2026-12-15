@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.15',current:'0.2.15'}),
+  checkUpdate:async()=>({available:false,version:'0.2.16',current:'0.2.16'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -274,7 +274,16 @@ function renderCredits(){
       +'<h4>Sesje</h4>'+w.sessions.map(s=>bar(s.title||s.project,s.percent,[s.title?s.project:'',s.prompts+' pol.',s.calls+' wywołań modelu'].filter(Boolean).join(' · '))).join('')
       +(w.more?'<p class="row-meta">+'+w.more+' mniejszych</p>':'');
   };
-  return more('credits','Kredyty Claude · ostatnie 5 h',block(c.hours5)+more('credits-today','Cały dzień',block(c.today)));
+  return more('credits','Kredyty Claude · ostatnie 5 h',limitLine(c.limit)+block(c.hours5)+more('credits-today','Cały dzień',block(c.today)));
+}
+// Real percent of the 5-hour plan limit, from Claude Code's status line (claude-limit.cjs).
+function limitLine(l){
+  if(!l)return '<p class="row-meta">Limit 5 h: brak danych — Ratchet dostaje go z paska stanu Claude Code (ratchet-statusline).</p>';
+  if(l.percent==null)return '<p class="row-meta">Limit 5 h: nowe okno, czekam na pierwszą odpowiedź Claude.</p>';
+  const hh=l.resetsAt?new Date(l.resetsAt).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
+  const v=Math.max(0,Math.min(100,l.percent));
+  return '<div class="corp-goal limit-goal'+(v>=75?' limit-high':'')+'"><div class="corp-goal-head"><span>Limit 5 h'+(hh?' · reset o '+esc(hh):'')+'</span><b>'+v+'%</b></div>'
+    +'<div class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+v+'" aria-label="Limit 5 h"><span style="width:'+v+'%"></span></div></div>';
 }
 // Firma (1001 Cave Corp): a calm progress bar of the owner's agent company. Read-only view of
 // markdown files in the 1001-cave-corp folder (corp.cjs); edits happen there, in git.
@@ -522,7 +531,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.15</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.16</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;

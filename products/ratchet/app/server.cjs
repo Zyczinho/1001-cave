@@ -30,6 +30,8 @@ const {providerFor,checkMailbox,applyEvents}=require('./mail.cjs');
 const {MailStore,protect,unprotect}=require('./mail-store.cjs');
 const {cachedCorpView}=require('./corp.cjs');
 const {cachedCreditsView}=require('./credits.cjs');
+const {pageToLink}=require('./page-capture.cjs');
+const {readLimit,limitAlert}=require('./claude-limit.cjs');
 const {chatAfterEvent,idleChats,reminderText}=require('./chat-close.cjs');
 const {CURRENT_VERSION,checkUpdate,stageUpdate} = require('./updater.cjs');
 const {defaults, normalizeStore, normalizePanelSize, normalizeItem, dueTasks, dueEndTasks, dayKey, validateTarget, launchCommand, mergeRepoData, handoffText, agentHookOutcome, projectName, parseChatUrl, chatProjectName, tidyAgentRows, transcriptTitle, topicFromNote, rowWakes, GUARDS, guardsFor, guardVerdict, splitEvidence, normalizeVerification, browserChatOutcome, BrowserFocus, sessionLive, rowStatus, rowKey, STALE_MS} = require('./core.cjs');
@@ -74,6 +76,17 @@ function sweepRows(now = Date.now()) {
 const PORT = Number(process.env.RATCHET_PORT || 47823);
 const CLAUDE_PORT = Number(process.env.RATCHET_HOOK_PORT || 47822);
 const DATA = path.join(process.env.APPDATA || path.join(os.homedir(), '.ratchet'), 'Ratchet', 'ratchet.json');
+// Written by statusline/ratchet-statusline.cjs; the second file remembers the window already warned about.
+const LIMIT_FILE = process.env.RATCHET_LIMIT_FILE || path.join(path.dirname(DATA), 'claude-limit.json');
+const LIMIT_WARNED = LIMIT_FILE.replace(/\.json$/, '') + '-warned.json';
+function checkLimit(now=Date.now()){
+  const limit=readLimit(LIMIT_FILE,now);
+  let last='';try{last=JSON.parse(fs.readFileSync(LIMIT_WARNED,'utf8')).key||'';}catch{}
+  const alert=limitAlert(limit,last,now);
+  if(!alert)return null;
+  try{fs.writeFileSync(LIMIT_WARNED,JSON.stringify({key:alert.key,at:new Date(now).toISOString()}),'utf8');}catch{}
+  return activity(alert.text,'reminder','','claude-limit');
+}
 const UI_ROOT = path.resolve(__dirname, 'ui');
 const JSON_LIMIT = 64 * 1024;
 // Local event log for task timing (no prompt text). Off with RATCHET_DISABLE_JOURNAL=1.
@@ -229,7 +242,7 @@ async function checkAllMail(){
   }finally{mailChecking=false;}
 }
 function snapshot() {return {state,github,githubError,platform:process.platform,chatgptWorkspaceReady:chatgptWatcher.isConfigured(),today:today(),
-  bills:{needing:billsNeedingYou(state.bills).map(x=>({id:x.bill.id,kind:x.kind,cycle:x.cycle||'',due:x.due||'',daysLeft:x.daysLeft??null})),month:monthView(state.bills)},corp:cachedCorpView(),credits:cachedCreditsView(),
+  bills:{needing:billsNeedingYou(state.bills).map(x=>({id:x.bill.id,kind:x.kind,cycle:x.cycle||'',due:x.due||'',daysLeft:x.daysLeft??null})),month:monthView(state.bills)},corp:cachedCorpView(),credits:{...cachedCreditsView(),limit:readLimit(LIMIT_FILE)},
   mail:{accounts:mailStore?mailStore.view():[],checking:mailChecking},
   // Guards a Claude row can switch on (pilot: City Route photos).
   guardOptions:Object.fromEntries(state.agents.filter(a=>a.source==='hook').map(a=>[a.id,guardsFor(a.title).map(g=>({id:g.id,label:g.label,maxRounds:g.maxRounds,note:g.note||''}))]).filter(([,g])=>g.length))};}
@@ -637,6 +650,20 @@ async function appRequest(req,res) {
       return json(res,{ok:true,row,status,notified:!!out.alert});
     } catch(e) {return fail(res,e.message||'Niepoprawny sygnał');}
   }
+  // "Dodaj do Ratcheta": the one tab Kuba clicked, address and title only, into Linki.
+  if(req.method==='POST'&&url.pathname==='/api/browser-page'){
+    if(!fromExtension(req)) return fail(res,'Nieautoryzowane żądanie',403);
+    try {
+      const body=await bodyOf(req);
+      const {link,added}=pageToLink(body,state.links);
+      const clean=normalizeItem('links',link);
+      const i=state.links.findIndex(x=>x.id===clean.id);
+      if(i>=0)state.links[i]=clean;else state.links.push(clean);
+      save();
+      activity((added?'Dodano do Linków':'Już jest w Linkach')+' ('+clean.group+'): '+clean.title,'info');
+      return json(res,{ok:true,added,group:clean.group,id:clean.id});
+    } catch(e) {return fail(res,e.message||'Niepoprawna strona');}
+  }
   // The extension waits here for "show this chat". It gets a chat address and nothing else.
   if(req.method==='POST'&&url.pathname==='/api/browser-focus'){
     if(!fromExtension(req)) return fail(res,'Nieautoryzowane żądanie',403);
@@ -870,6 +897,8 @@ function main(){
   appServer.listen(PORT,'127.0.0.1',()=>console.log('Ratchet '+CURRENT_VERSION+' start: http://127.0.0.1:'+PORT+' commit '+(BUILD.commit||'dev')));
   if(process.env.RATCHET_DISABLE_HOOKS!=='1')startHookServer();
   setInterval(checkSchedule,15000);
+  // Claude 5-hour limit: one Windows notification per window at 75%.
+  checkLimit();setInterval(()=>checkLimit(),60000).unref();
   // Mail: two minutes after start, then every hour.
   setTimeout(()=>checkAllMail().catch(()=>{}),120000).unref();
   setInterval(()=>checkAllMail().catch(()=>{}),MAIL_EVERY_MS).unref();
@@ -881,4 +910,4 @@ function main(){
   setInterval(()=>refreshGithub().catch(()=>{}),60000);
 }
 if(require.main===module) main();
-module.exports={read,save,snapshot,health,checkSchedule,handleAction,openTarget,appRequest,main,coordinatorRunner,chatgptWatcher,sweepRows,sessions};
+module.exports={checkLimit,read,save,snapshot,health,checkSchedule,handleAction,openTarget,appRequest,main,coordinatorRunner,chatgptWatcher,sweepRows,sessions};

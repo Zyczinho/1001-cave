@@ -68,7 +68,7 @@ test('extension files: no conversation text is read, only Rachet on this compute
   const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
   assert.deepEqual(manifest.host_permissions,['http://127.0.0.1:47823/*']);
   assert.deepEqual(manifest.content_scripts[0].matches,['https://chatgpt.com/*']);
-  assert.equal(manifest.permissions,undefined,'no extra browser permissions');
+  assert.deepEqual(manifest.permissions,['activeTab','contextMenus'],'0.2.16: only the clicked tab and the right-click menu');
   const content=fs.readFileSync(path.join(dir,'content.js'),'utf8');
   assert.doesNotMatch(content,/innerText|textContent|innerHTML|fetch\(/,'content script must not read or send page text');
   const pkg=fs.readFileSync(path.join(__dirname,'..','scripts','build-candidate.cjs'),'utf8');
