@@ -87,7 +87,7 @@ const bridge=window.ratchet||{
   refineLink:async()=>{throw Error('Poprawianie linków przez Claude działa w aplikacji Windows.');},
   applyLink:async()=>{},
   undoLink:async()=>{},
-  checkUpdate:async()=>({available:false,version:'0.2.14',current:'0.2.14'}),
+  checkUpdate:async()=>({available:false,version:'0.2.15',current:'0.2.15'}),
   installUpdate:async()=>toast('Aktualizator działa w aplikacji Windows'),
   testNotification:async()=>({queued:false,notificationsEnabled:false}),
   notificationStatus:async()=>({found:false,delivery:null}),
@@ -228,30 +228,30 @@ function renderNumbers(){
     html+='<div class="list-head"><h3>Płatności</h3>'+add+'</div>'
       +'<p class="list-empty">Dodaj telefon, internet, czynsz. Rachet przypomni 3 dni przed terminem.</p>';
   }else{
-    const sum=pick=>Object.entries(m.totals).map(([c,t])=>[c,pick(t)]).filter(([,v])=>v>0).map(([c,v])=>money(v,c)).join(' · ')||'0 zł';
-    const count=st=>m.rows.filter(r=>st.includes(r.state)).length;
-    const tile=(value,label,bad)=>'<div class="metric'+(bad?' is-bad':'')+'"><b>'+esc(String(value))+'</b><span>'+esc(label)+'</span></div>';
+    // Owner (15.12): one line per payment with its status on the right; no totals that mix
+    // currencies. The month folds into one line; unpaid first, then paid.
     const monthName=MONTHS[Number(m.month.slice(5))-1];
-    html+='<div class="list-head"><h3>Płatności <span>· '+monthName+'</span></h3>'+add+'</div>'
-      +'<div class="day-stats">'+tile(sum(t=>t.left),'zostało do zapłaty')+tile(sum(t=>t.done||0),'zapłacone i pobrane')
-      +tile(count(['overdue']),'po terminie',count(['overdue'])>0)+tile(count(['alert']),'nieudane płatności',count(['alert'])>0)+'</div>';
-    const row=r=>{
-      const done=['paid','charged'].includes(r.state),later=r.state==='untracked';
-      const meta=[shortDate(r.due),BILL_STATE[r.state]].filter(Boolean).join(' · ');
-      return '<article class="row'+(done?' is-done':'')+(later?' is-later':'')+'"><span class="row-time">'+esc(money(r.amount,r.currency)||'—')+'</span>'
-        +'<button class="row-main" data-action="bill-edit" data-id="'+esc(r.id)+'"><span class="row-title">'+esc(r.title)+'</span><span class="row-meta'+(['overdue','alert'].includes(r.state)?' is-bad':'')+'">'+esc(meta)+'</span></button>'
-        +(r.mode==='manual'?((billById(r.id)?.paid||[]).includes(m.month)
-          ?'<button class="btn tiny secondary bill-toggle is-paid" data-action="bill-unpaid" data-id="'+esc(r.id)+'" data-cycle="'+esc(m.month)+'" title="Cofnij oznaczenie" aria-label="Cofnij oznaczenie: '+esc(r.title)+'">✓ Zapłacone</button>'
-          :'<button class="btn tiny secondary bill-toggle" data-action="bill-paid" data-id="'+esc(r.id)+'" data-cycle="'+esc(m.month)+'" aria-label="Oznacz jako zapłacone: '+esc(r.title)+'">Zapłacone</button>'):'')
-        +'</article>';
+    const isPaid=r=>['paid','charged'].includes(r.state);
+    const todo=m.rows.filter(r=>!isPaid(r)&&r.state!=='untracked'),paid=m.rows.filter(isPaid),later=m.rows.filter(r=>r.state==='untracked');
+    const bad=m.rows.filter(r=>['overdue','alert'].includes(r.state)).length;
+    const status=r=>{
+      const pill=(text,cls)=>'<span class="bill-status'+(cls?' '+cls:'')+'">'+esc(text)+'</span>';
+      if(r.state==='alert')return pill('nie przeszła','is-bad');
+      if(r.state==='charged')return pill('✓ pobrane z karty','is-ok');
+      if(r.mode==='auto')return pill('z karty','');
+      if(r.state==='paid')return '<button class="btn tiny secondary bill-toggle is-paid" data-action="bill-unpaid" data-id="'+esc(r.id)+'" data-cycle="'+esc(m.month)+'" title="Cofnij oznaczenie" aria-label="Cofnij oznaczenie: '+esc(r.title)+'">✓ zapłacone</button>';
+      return (r.state==='overdue'?pill('po terminie','is-bad'):'')
+        +'<button class="btn tiny secondary bill-toggle" data-action="bill-paid" data-id="'+esc(r.id)+'" data-cycle="'+esc(m.month)+'" aria-label="Potwierdź zapłatę: '+esc(r.title)+'">Potwierdź</button>';
     };
-    const mine=m.rows.filter(r=>r.mode==='manual'),card=m.rows.filter(r=>r.mode==='auto');
-    if(mine.length)html+='<div class="list-head"><h3>Płacisz sam</h3></div><div class="rows">'+mine.map(row).join('')+'</div>';
-    if(card.length)html+='<div class="list-head"><h3>Z karty</h3></div><div class="rows">'+card.map(row).join('')+'</div>';
+    const row=r=>'<article class="row bill-row'+(r.state==='untracked'?' is-later':'')+'">'
+      +'<button class="row-main" data-action="bill-edit" data-id="'+esc(r.id)+'"><span class="row-title">'+esc(r.title)+'</span>'
+      +'<span class="row-meta">'+esc([shortDate(r.due),r.mode==='auto'?'karta':'przelew'].join(' · '))+'</span></button>'
+      +'<span class="bill-amount">'+esc(money(r.amount,r.currency)||'? kwota')+'</span>'
+      +'<span class="bill-side">'+status(r)+'</span></article>';
+    const group=(title,list)=>list.length?'<div class="bill-group">'+esc(title)+' · '+list.length+'</div><div class="rows">'+list.map(row).join('')+'</div>':'';
+    const summary='Płatności · '+monthName+' · '+(todo.length?todo.length+' do zapłaty':paid.length?'wszystko zapłacone':'nic naliczonego')+(bad?' · '+bad+' wymaga uwagi':'');
+    html+=more('bills-month',esc(summary),group('Do zapłaty',todo)+group('Zapłacone',paid)+group('Od przyszłego miesiąca',later)+'<div class="more-actions">'+add+'</div>');
   }
-  // Owner (01.12): a month with nothing charged yet folds into one line at the top.
-  const due=m?.rows?.filter(r=>r.state!=='untracked').length||0;
-  if(!due)html=more('bills-empty','Płatności'+(m?.month?' · '+MONTHS[Number(m.month.slice(5))-1]:'')+' · nic naliczonego',html);
   html+=renderMail();
   html+=renderDayTime();
   html+=renderCredits();
@@ -361,11 +361,12 @@ function renderCorp(){
   const done=current.reduce((n,g)=>n+g.done,0),total=current.reduce((n,g)=>n+g.total,0);
   const dates=(started,finished)=>[started?'Rozpoczęto: '+started:'',finished?'Zakończono: '+finished:''].filter(Boolean).join(' · ');
   const goal=(g,group)=>more('goal-'+group+'-'+encodeURIComponent(g.title),
-    '<span class="corp-goal-summary"><span class="corp-goal-head"><span>'+esc(g.title)+'</span><b>'+g.done+'/'+g.total+'</b></span>'
+    '<span class="corp-goal-summary"><span class="corp-goal-head"><span>'+esc(g.title)+(g.stale?' <em class="corp-sleep">· '+g.stale+' uśpione</em>':'')+'</span><b>'+g.done+'/'+g.total+'</b></span>'
     +'<span class="corp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+g.percent+'" aria-label="'+esc(g.title)+'"><span style="width:'+g.percent+'%"></span></span></span>',
     (dates(g.started,g.finished)?'<div class="corp-goal-dates">'+esc(dates(g.started,g.finished))+'</div>':'')
-    +g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+esc([CORP_STEP[s.status]||'do zrobienia',s.note,s.date?'Data: '+s.date:'',s.started?'Start: '+s.started:'',s.finished?'Koniec: '+s.finished:''].filter(Boolean).join(' · '))+'</span></div>').join(''));
-  html+=more('corp-goals','Cele firmy · '+done+'/'+total+' kroków',
+    +g.steps.map(s=>'<div class="corp-step is-'+s.status.replace(' ','-')+'"><span class="row-title">'+esc(s.step)+'</span><span class="row-meta">'+(s.fresh==='stale'?'<em class="corp-sleep">uśpione '+s.age+' dni</em> · ':s.fresh==='undated'?'<em class="corp-sleep">brak daty</em> · ':'')+esc([CORP_STEP[s.status]||'do zrobienia',s.note,s.age!=null&&s.fresh!=='stale'?(s.age===0?'ruch dziś':'ruch '+s.age+' dni temu'):s.date&&s.age==null?'Data: '+s.date:'',s.started?'Start: '+s.started:'',s.finished?'Koniec: '+s.finished:''].filter(Boolean).join(' · '))+'</span></div>').join(''));
+  const sleeping=current.reduce((n,g)=>n+(g.stale||0),0),undated=current.reduce((n,g)=>n+(g.undated||0),0);
+  html+=more('corp-goals','Cele firmy · '+done+'/'+total+' kroków'+(sleeping?' · '+sleeping+' uśpione':'')+(undated?' · '+undated+' bez daty':''),
     '<p class="corp-explain">Kliknij nazwę celu, aby zobaczyć zadania potrzebne do jego osiągnięcia.</p>'
     +(current.length?current.map(g=>goal(g,'active')).join(''):empty(c.goalsError||'Brak aktywnych celów.'))
     +more('corp-goal-archive','Archiwum celów · '+archived.length,archived.length?archived.map(g=>goal(g,'archive')).join(''):empty('Brak zakończonych lub zarchiwizowanych celów.')));
@@ -521,7 +522,7 @@ function renderAgents(){
 }
 function renderUpdates(){
   const available=!!updateInfo?.available;
-  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.14</strong></h3>
+  return `<div class="settings-group update-group"><h3>Wersja <strong>0.2.15</strong></h3>
   ${available?`<p class="update-ready">Dostępna wersja ${esc(updateInfo.version)}: ${esc(updateInfo.notes)}</p><button class="btn full" type="button" data-action="update-install">${I('download')} Zainstaluj ${esc(updateInfo.version)}</button>`:
   `<button class="btn secondary small" type="button" data-action="update-check">${I('refresh')} Sprawdź aktualizacje</button>`}
   <p class="hint">Aktualizacje przez GitHub CLI (gh auth login), pliki sprawdzane SHA-256.</p></div>`;

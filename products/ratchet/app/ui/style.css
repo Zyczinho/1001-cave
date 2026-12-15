@@ -396,3 +396,14 @@ button.corp-desk:hover{border-color:var(--accent)}
 /* Worker history: date groups, one line previews, full entries on click. */
 .corp-card .more>summary>.corp-one{flex:1;min-width:0;text-align:left;margin-right:8px}
 .corp-card .more-body .more-body{padding-left:8px;padding-right:8px}
+/* Płatności 0.2.15: one row per payment, status on the right. */
+.bill-group{margin:12px 0 4px;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.bill-row{gap:8px}
+.bill-row .row-main{flex:1;min-width:0}
+.bill-amount{font-variant-numeric:tabular-nums;font-size:12px;font-weight:650;color:var(--text);white-space:nowrap}
+.bill-side{display:flex;gap:6px;align-items:center;justify-content:flex-end;min-width:86px}
+.bill-status{font-size:10px;color:var(--muted);white-space:nowrap}
+.bill-status.is-ok{color:var(--ok)}
+.bill-status.is-bad{color:var(--bad)}
+.more-actions{display:flex;justify-content:flex-end;margin-top:10px}
+.corp-sleep{font-style:normal;color:var(--warn)}

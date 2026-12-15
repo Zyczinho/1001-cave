@@ -75,7 +75,19 @@ function dateField(text,labels){
   }
   return '';
 }
-function readGoals(dir){
+// Owner (15.12): the roadmap is only worth what we keep up to date. An open step shows how
+// long ago it last moved; "w toku" untouched for over STALE_DAYS days is asleep ("uśpione").
+const STALE_DAYS=7;
+function freshness(status,date,now=new Date()){
+  if(!['w toku','otwarte'].includes(status))return {age:null,fresh:''};
+  const m=/(\d{4})-(\d{2})-(\d{2})/.exec(String(date||''));
+  if(!m)return {age:null,fresh:'undated'};
+  const day=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const age=Math.max(0,Math.round((today-day)/86400000));
+  return {age,fresh:status==='w toku'&&age>STALE_DAYS?'stale':''};
+}
+function readGoals(dir,now=new Date()){
   const text=readText(path.join(dir,'cele','CELE.md'));
   if(text==null)return {goals:[],error:'Brak pliku cele/CELE.md'};
   const goals=[];
@@ -88,7 +100,8 @@ function readGoals(dir){
     const steps=t.rows.map(r=>{
       const s=plain(r[col(t,'status')]).toLowerCase();
       const get=(...names)=>{for(const n of names)if(col(t,n)>=0)return plain(r[col(t,n)]);return '';};
-      return {step:get('krok'),status:STATUSES.includes(s)?s:'otwarte',date:get('data'),note:get('uwaga'),started:get('rozpoczęto','data rozpoczęcia','start'),finished:get('zakończono','data zakończenia','koniec')};
+      const status=STATUSES.includes(s)?s:'otwarte',date=get('data');
+      return {step:get('krok'),status,date,note:get('uwaga'),started:get('rozpoczęto','data rozpoczęcia','start'),finished:get('zakończono','data zakończenia','koniec'),...freshness(status,date,now)};
     }).filter(s=>s.step);
     const done=steps.filter(s=>s.status==='zrobione').length,total=steps.filter(s=>s.status!=='odrzucone').length;
     const completed=total>0&&done===total;
@@ -97,7 +110,8 @@ function readGoals(dir){
     const started=dateField(part,['rozpoczęto','data rozpoczęcia','start'])||starts[0]||'';
     const finished=dateField(part,['zakończono','data zakończenia','koniec'])||(completed&&ends.length===done?ends[ends.length-1]:'')||'';
     // Archive copies never replace a currently active goal.
-    if(!archived||!goals.some(g=>g.title===title))goals.push({title,steps,done,total,percent:total?Math.round(done/total*100):0,archived:archived||completed,started,finished});
+    const stale=steps.filter(s=>s.fresh==='stale').length,undated=steps.filter(s=>s.fresh==='undated').length;
+    if(!archived||!goals.some(g=>g.title===title))goals.push({title,steps,done,total,percent:total?Math.round(done/total*100):0,archived:archived||completed,started,finished,stale,undated});
   }
   }
   return {goals,error:goals.length?'':'Brak celów z tabelą (krok | status) w cele/CELE.md'};
@@ -162,8 +176,11 @@ function branchOf(dir){
 
 // Skills a role uses: named in its agent file ("skill `x`", or any skill of the book in
 // backticks) or touched by one of its feedings. Skills outside the book are global (~/.claude).
-function roleSkills(agentText,feedRows,book){
+// Owner (15.12): global and workshop skills count when the role lists them in its "## Skille".
+function roleSkills(agentText,feedRows,book,known=[]){
   const names=new Set();
+  const listed=section(agentText,'Skille')||'';
+  for(const k of known)if(listed.includes('`'+k+'`'))names.add(k);
   for(const m of String(agentText||'').matchAll(/skill[a-z]*\s+`([\w.-]+)`/gi))names.add(m[1]);
   for(const k of book)if(String(agentText||'').includes('`'+k+'`'))names.add(k);
   for(const f of feedRows)for(const m of f.file.matchAll(/skills\/([\w.-]+)\//g))names.add(m[1]);
@@ -219,11 +236,14 @@ function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROF
   const team=readTeam(dir),feeding=readFeeding(dir);
   const g=readGoals(dir),s=readSessions(dir),k=readSkills(dir);
   const book=k.skills.map(x=>x.name),looks=readLooks(dir);
+  const shelves=[{where:'globalny',skills:librarySkills(globalSkillsDir)},
+    ...workshops(dir).map(w=>({where:w.name,skills:librarySkills(path.join(w.folder,'.claude','skills'))}))];
+  const known=[...new Set(shelves.flatMap(l=>l.skills.map(x=>x.name)))].filter(n=>!book.includes(n));
   const roles=team.roles.map((r,i)=>{
     const feeds=feeding.rows.filter(f=>{const who=f.role.toLowerCase();return who===r.name.toLowerCase()||(r.active&&who==='wszyscy');}).sort((a,b)=>b.date.localeCompare(a.date));
     const agentText=r.file&&/\.md$/.test(r.file)?readText(path.join(dir,...r.file.split('/'))):null;
     return {...r,figure:figureFor(r.name,i,looks),fed:feeds.length,feeds,agentDescription:frontmatterDescription(agentText),
-      skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book),
+      skills:roleSkills(agentText,feeds.filter(f=>f.role.toLowerCase()!=='wszyscy'),book,known),
       mentions:r.active?roleMentions(r.name,s.sessions,team.roles.map(x=>x.name)):[]};
   });
   // A repo skill is available to the project, but evidence of a role association
@@ -234,8 +254,7 @@ function corpView(dir=DEFAULT_DIR,globalSkillsDir=path.join(process.env.USERPROF
     return {...skill,roles:assigned,scope:shared?'project':assigned.length?'roles':'unknown'};
   });
   const externalNames=[...new Set(roles.flatMap(r=>r.skills.filter(k=>k.global).map(k=>k.name)))];
-  const libraries=[{where:'globalny',skills:librarySkills(globalSkillsDir)},
-    ...workshops(dir).map(w=>({where:w.name,skills:librarySkills(path.join(w.folder,'.claude','skills'))}))]
+  const libraries=shelves
     .map(l=>({...l,skills:l.skills.filter(x=>!book.includes(x.name)).map(x=>({...x,where:l.where,roles:roles.filter(r=>r.skills.some(k=>k.name===x.name)).map(r=>r.name)}))}))
     .filter(l=>l.skills.length);
   const libFind=name=>{for(const l of libraries){const x=l.skills.find(k=>k.name===name);if(x)return x;}return null;};
@@ -254,4 +273,4 @@ function cachedCorpView(dir=process.env.RATCHET_CORP_DIR||DEFAULT_DIR,maxAgeMs=2
   return cache.view;
 }
 
-module.exports={sessionTitles,workshops,tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};
+module.exports={freshness,readGoals,STALE_DAYS,sessionTitles,workshops,tables,section,roleName,roleSkills,roleMentions,corpView,cachedCorpView,DEFAULT_DIR};
